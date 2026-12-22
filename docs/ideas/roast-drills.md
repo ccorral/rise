@@ -22,8 +22,8 @@ Usability is the product. Prof. Steven Abbott's free simulator already lets peop
 
 ## Key Assumptions to Validate
 
-- [ ] **The engine can be made believable.** Fit it on some of the logged roasts and test on the rest. Proposed bar: first crack within ±1 minute.
-- [ ] **The lesson is true.** The Stall assumes more air cools the roast, but air can also add heat. Check this in the data before teaching it.
+- [x] **The engine can be made believable.** Done 2026-12-22: on unseen roasts, first crack is within ±1 minute for 82%, against 56% for a typical-time guess. See Evidence.
+- [ ] **The lesson is true.** Partly: more air slows the roast, but modestly. A large air jump causes a dip, not a stall, and recovery is untested. See Evidence.
 - [ ] **It's intuitive.** 4 of 5 newcomers finish the loop with no help.
 - [ ] **Watching helps.** Newcomers can explain the fix in their own words before trying it.
 - [ ] **Rewinding teaches.** They can explain what changed between two attempts, and why.
@@ -83,5 +83,19 @@ A full roast needs believable physics across every phase, so it comes after cali
 - 141 unique roasts; 111 have charge and first crack marked, and at least 57 of those also log air and heat changes.
 - Median first crack: 8.5 minutes at 388°F (10th-90th percentile: 6.7-10.1 minutes).
 - Limits: Carmomaq and Caparaó roasters, and the origins seen in the metadata are Brazilian. Suitable for teaching principles, not for claims about a specific home machine.
+
+**Calibration** (2026-12-22, `npm run calibrate:check`)
+
+- The engine now uses a small physical model fitted to 45 of the 55 usable roasts and tested on the other 10-11. Batch size was the missing input: weights ranged from 275 g to 1,033 g, while the logs all said 1000 g.
+- First crack, 5-fold cross-validation: within ±60 s for 45 of 55 roasts (82%), with median errors of 19-32 s per fold. Always guessing the typical time manages 31 of 55 (56%).
+- At the new default settings (heat 75%, air 30%, drum 85%, preheat 390°F), the six beans reach dry end at 4:06-4:43 and first crack at 7:46-9:34. The logs' medians are 4:15 and 8:42. The bean profiles still say 10.5-12.2 min, which no data supports.
+- Drum speed doesn't affect heating in the model, because the logs barely vary it.
+
+**The Stall lesson** (`python3 -I scripts/calibration/analyze_controls.py`)
+
+- Raising air does slow the roast: 33 of 43 times, by a median of 0.8°F/min of rate of rise per +10% air, compared with the same moment in other roasts. A naive comparison overstated this by 15 times, because operators raise air when the roast is slowing anyway.
+- In the calibrated model, jumping air from 30% to 85% causes a dip (about 15 → 9°F/min) that partly recovers on its own, not the collapse to about 1°F/min that the prototype shows. First crack comes 27 s later.
+- The logs never go above 73% air and never turn air down, so a big air jump and its recovery are outside the data.
+- So "too much air causes a stall" overstates what the data supports. Decide the first drill with this in mind.
 
 **Prior art:** [Prof. Abbott's virtual roaster](https://www.baristahustle.com/?p=422004)

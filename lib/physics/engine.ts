@@ -1,4 +1,6 @@
 import { browningRate } from '@/lib/color/browning';
+import { chargeState, stepModel, type ModelParams, type ModelState } from './model';
+import calibrated from './calibrated-params.json';
 import type { SimState, Controls, CurvePoint, RoastPhase } from './types';
 import type { BeanProfile } from '@/lib/beans/profiles';
 
@@ -6,12 +8,16 @@ const TICK_MS = 100;         // physics tick (ms)
 const DISPLAY_INTERVAL = 10; // push display state every N ticks (1s)
 const ROR_WINDOW = 30;       // seconds for rolling RoR
 
-// Heat lag: drum temp smooths toward target with time constant
-const DRUM_LAG_HEAT = 0.015;
-const DRUM_LAG_AIRFLOW = 0.04;
+// Heat and air drive a model fitted to real roast logs (scripts/calibration). Drum speed
+// does not change heating here: the logs barely vary it. It only affects evenness.
+const PARAMS: ModelParams = calibrated.params;
+
+// Median bean-probe reading at the dry-end marks in the calibration logs.
+const DRY_END_TEMP = 338;
 
 export class RoastEngine {
   private state: SimState;
+  private model: ModelState;
   private bean: BeanProfile;
   private tickCount = 0;
   private tempHistory: { time: number; beanTemp: number }[] = [];
@@ -26,11 +32,12 @@ export class RoastEngine {
 
   constructor(bean: BeanProfile, preheatTemp: number, initialControls: Controls) {
     this.bean = bean;
+    this.model = chargeState(preheatTemp, undefined, preheatTemp, bean.characteristics.moisture);
     this.state = {
       time: 0,
-      beanTemp: preheatTemp * 0.65, // beans start cooler than drum at charge
-      drumTemp: preheatTemp,
-      inletTemp: preheatTemp * 0.8,
+      beanTemp: this.model.probe,
+      drumTemp: this.model.source,
+      inletTemp: this.model.source,
       ror: 0,
       moisture: bean.characteristics.moisture,
       browningIndex: 0,
@@ -68,41 +75,23 @@ export class RoastEngine {
     }
   }
 
+  // Run the roast forward instantly, without the timer: for checks, replays and rewinds.
+  simulate(seconds: number) {
+    const ticks = Math.round((seconds * 1000) / TICK_MS);
+    for (let i = 0; i < ticks && this.state.phase !== 'dropped'; i++) this.tick();
+  }
+
   private tick() {
     if (this.paused || this.state.phase === 'dropped') return;
 
     const dt = TICK_MS / 1000;
     const { controls } = this.state;
-    const hc = this.bean.characteristics.heatCapacity;
 
-    // --- drum temperature ---
-    // heat power drives drum toward a target temp
-    const targetDrumTemp = 200 + controls.heat * 2.5; // 200-450°F range
-    const lagRate = DRUM_LAG_HEAT - (controls.airflow / 100) * 0.005;
-    this.state.drumTemp += (targetDrumTemp - this.state.drumTemp) * lagRate;
-
-    // inlet air temp driven by airflow + heat
-    const targetInletTemp = 100 + controls.heat * 1.5 + controls.airflow * 0.5;
-    this.state.inletTemp += (targetInletTemp - this.state.inletTemp) * DRUM_LAG_AIRFLOW;
-
-    // --- bean temperature ---
-    const drumFactor = (controls.drum / 100) * 0.8 + 0.2; // drum speed 0-100% → conduction factor 0.2-1.0
-    const airFactor = controls.airflow / 100;
-
-    const hcEffective = hc * (1 + (this.state.moisture / 100) * 0.3); // moisture increases heat capacity
-
-    const conduction = ((this.state.drumTemp - this.state.beanTemp) * drumFactor * 0.018) / (hcEffective / 1200);
-    const convection = ((this.state.inletTemp - this.state.beanTemp) * airFactor * 0.012) / (hcEffective / 1200);
-    const evaporative = this.state.moisture > 1 ? (this.state.moisture / 100) * 0.8 : 0;
-
-    const dBeanTemp = (conduction + convection - evaporative) * dt;
-    this.state.beanTemp = Math.max(70, this.state.beanTemp + dBeanTemp);
-
-    // --- moisture loss ---
-    if (this.state.moisture > 0) {
-      const moistureLossRate = Math.max(0, (this.state.beanTemp - 200) / 1000) * (1 + airFactor * 0.5);
-      this.state.moisture = Math.max(0, this.state.moisture - moistureLossRate * dt);
-    }
+    this.model = stepModel(this.model, { power: controls.heat / 100, air: controls.airflow / 100 }, PARAMS, dt);
+    this.state.drumTemp = this.model.source;
+    this.state.inletTemp = this.model.source;
+    this.state.beanTemp = this.model.probe; // what a roaster's bean probe shows
+    this.state.moisture = this.model.moisture * this.bean.characteristics.moisture;
 
     // --- browning index ---
     this.state.browningIndex += browningRate(this.state.beanTemp) * dt;
@@ -147,7 +136,7 @@ export class RoastEngine {
   private updatePhase() {
     const s = this.state;
 
-    if (s.phase === 'drying' && s.moisture <= 1 && s.dryEndTime === null) {
+    if (s.phase === 'drying' && s.time > 60 && s.beanTemp >= DRY_END_TEMP && s.dryEndTime === null) {
       s.dryEndTime = s.time;
       s.dryEndTemp = s.beanTemp;
       s.phase = 'development';
@@ -157,7 +146,7 @@ export class RoastEngine {
     if ((s.phase === 'development') && s.firstCrackTime === null) {
       const bean = this.bean;
       const fc1cTempMean = bean.roastMetrics.firstCrack.temp.mean;
-      if (s.beanTemp >= fc1cTempMean - 2 && s.ror > 5) {
+      if (s.beanTemp >= fc1cTempMean - 2 && s.ror > 0) {
         s.firstCrackTime = s.time;
         s.firstCrackTemp = s.beanTemp;
         s.phase = 'post1c';

@@ -9,13 +9,13 @@ import type { SimState, Controls, CurvePoint, ControlEvent, WorkerOutMessage } f
 import type { BeanProfile } from '@/lib/beans/profiles';
 import { getBrowningState } from '@/lib/color/browning';
 import { BeanIcon } from './BeanIcon';
+import { DEFAULT_CONTROLS, DEFAULT_PREHEAT } from '@/lib/physics/defaults';
 import { SliderPanel } from './SliderPanel';
 import { EventLog } from './EventLog';
 import {
   saveRoast, scoreRoast, roastLevelFromTemp, generateFeedback,
 } from '@/lib/storage/roasts';
 
-const DEFAULT_CONTROLS: Controls = { heat: 70, airflow: 40, drum: 75 };
 
 function fmt(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -28,7 +28,7 @@ interface RoastScreenProps {
   preheatTemp?: number;
 }
 
-export function RoastScreen({ bean, preheatTemp = 350 }: RoastScreenProps) {
+export function RoastScreen({ bean, preheatTemp = DEFAULT_PREHEAT }: RoastScreenProps) {
   const router = useRouter();
   const workerRef = useRef<Worker | null>(null);
   const curveRef = useRef<CurvePoint[]>([]);
@@ -40,6 +40,11 @@ export function RoastScreen({ bean, preheatTemp = 350 }: RoastScreenProps) {
   const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const [state, setState] = useState<SimState | null>(null);
   const [displayCurve, setDisplayCurve] = useState<CurvePoint[]>([]);
+
+  // Right after charge the probe cools fast, so the rate of rise is a large negative number
+  // that means nothing yet. Like roasting software, show it only from the turning point.
+  const turningPoint = displayCurve.find((p) => p.time > 10 && p.ror >= 0)?.time ?? null;
+  const chartData = displayCurve.map((p) => (turningPoint !== null && p.time >= turningPoint ? p : { ...p, ror: null }));
 
   const color = state
     ? getBrowningState(state.browningIndex, state.colorVariance)
@@ -175,7 +180,7 @@ export function RoastScreen({ bean, preheatTemp = 350 }: RoastScreenProps) {
             </div>
             <div className="bg-white rounded-xl p-4 shadow-sm border border-stone-100 text-center">
               <div className="text-2xl font-mono font-bold text-stone-800">
-                {state.ror >= 0 ? '+' : ''}{state.ror.toFixed(1)}
+                {turningPoint === null ? '—' : `${state.ror >= 0 ? '+' : ''}${state.ror.toFixed(1)}`}
               </div>
               <div className="text-xs text-stone-500 mt-1">RoR °F/min</div>
             </div>
@@ -196,7 +201,7 @@ export function RoastScreen({ bean, preheatTemp = 350 }: RoastScreenProps) {
         {/* Chart */}
         <div className="bg-white rounded-xl p-4 shadow-sm border border-stone-100">
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={displayCurve} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
+            <LineChart data={chartData} margin={{ top: 4, right: 8, bottom: 4, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
               <XAxis
                 dataKey="time"
