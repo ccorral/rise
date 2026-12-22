@@ -24,3 +24,38 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Swipe prototype: the air control in the Try screen. */
+.air-control {
+  appearance: none;
+  background: transparent;
+}
+.air-control::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) var(--fill), rgb(35 28 16 / 0.2) var(--fill));
+}
+.air-control::-moz-range-track {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ink) var(--fill), rgb(35 28 16 / 0.2) var(--fill));
+}
+.air-control::-webkit-slider-thumb {
+  appearance: none;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -0.625rem;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 5px solid var(--ink);
+}
+.air-control::-moz-range-thumb {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 5px solid var(--ink);
+}
+.air-control:disabled::-webkit-slider-thumb { border-color: rgb(35 28 16 / 0.45); }
+.air-control:disabled::-moz-range-thumb { border-color: rgb(35 28 16 / 0.45); }
+.air-control:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 999px; }
