@@ -1,17 +1,18 @@
-// Roasts for the "Running late" drill, computed with the calibrated model
-// (lib/physics/model.ts, fitted to real roast logs in scripts/calibration).
+// Roasts for the drills, computed with the calibrated model (lib/physics/model.ts,
+// fitted to real roast logs in scripts/calibration).
 //
-// Well supported by the logs: batch size and drum temperature at charge.
-// Less certain: how much heat changes help. The logs rarely change the burner, so the
-// "early heat beats late heat" lesson leans on a weakly measured sensitivity.
+// Well supported by the logs: batch size, drum temperature at charge, and how far the
+// temperature climbs after first crack (within about 3°F).
+// Less certain: heat changes. The logs rarely change the burner and never run it much
+// below 75%, so lessons about heat stay modest, and very low heat can stall the model
+// short of first crack.
 
 import { chargeState, stepModel, type ModelState } from '@/lib/physics/model';
 import calibrated from '@/lib/physics/calibrated-params.json';
-import type { Point } from './chart';
+export type Point = { minute: number; temp: number };
 
 export const CRACK_TEMP = 388; // °F, typical bean-probe reading at first crack
 export const AIR = 0.3;        // air stays at the logs' usual setting in this drill
-export const TARGET = { from: 8.5, to: 9.5 }; // minutes, the first-crack window to hit
 const PARAMS = calibrated.params;
 const LAST_MINUTE = 13;
 

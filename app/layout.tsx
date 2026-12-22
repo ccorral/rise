@@ -1,33 +1,20 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import { Familjen_Grotesk } from 'next/font/google';
+import './globals.css';
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const familjen = Familjen_Grotesk({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: "Rise — Coffee Roasting Simulator",
-  description: "Learn coffee roasting through realistic simulation and scenario-based challenges.",
+  title: 'Rise: coffee roasting drills',
+  description: 'Short coffee roasting drills. Watch how a roast goes wrong, then fix it yourself.',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: '#dec462' };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className="h-full antialiased">
+      <body className={`${familjen.className} min-h-full`}>{children}</body>
     </html>
   );
 }

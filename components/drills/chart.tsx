@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Point } from '@/lib/drills/sim';
 
 // Shared by the Watch and Try screens so both look like the same roast.
 export const INK = '#231c10';
@@ -48,7 +49,7 @@ export function tempScale(height: number, low = 285, high = 375) {
   return (t: number) => height - 24 - ((t - low) / (high - low)) * (height - 56);
 }
 
-export type Point = { minute: number; temp: number };
+export type { Point };
 
 export function pointsPath(points: Point[], x: (m: number) => number, y: (t: number) => number): string {
   if (points.length === 0) return '';

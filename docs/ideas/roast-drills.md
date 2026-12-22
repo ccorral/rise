@@ -104,4 +104,11 @@ A full roast needs believable physics across every phase, so it comes after cali
 - Try: at default settings, batches of 600-800 g crack at 9:35-11:00 against a target of 8:30-9:30. A hotter drum or early heat brings them on target, and overdoing either overshoots.
 - "Early heat beats late heat" relies on burner sensitivity, which the logs measure weakly, so the lesson is worded modestly.
 
+**MVP (2026-12-22, built without user tests at the user's request)**
+
+- Drills home at `/`: three drills ordered through the roast, with progress saved on the device (tries, done, closest miss).
+- Drills: Running late (big batch), Racing ahead (small batch, cooler drum), When to drop (time after first crack, target 1:30-2:30 from the logs' median of 2:15).
+- The old free-roast screens were removed; they remain in git history.
+- `npm run drills:check` verifies every lesson's wording against the model and that every Try is winnable, but not with default settings.
+
 **Prior art:** [Prof. Abbott's virtual roaster](https://www.baristahustle.com/?p=422004)

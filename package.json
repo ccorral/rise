@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "calibrate": "tsx scripts/calibration/fit.ts",
-    "calibrate:check": "tsx scripts/calibration/fit.ts --check && tsx scripts/calibration/engine-check.ts"
+    "calibrate:check": "tsx scripts/calibration/fit.ts --check && tsx scripts/drills-check.ts",
+    "drills:check": "tsx scripts/drills-check.ts"
   },
   "dependencies": {
     "next": "16.2.6",

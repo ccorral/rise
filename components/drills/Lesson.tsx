@@ -1,0 +1,172 @@
+'use client';
+
+import {
+  INK, Mark, MinuteTicks, TargetBand, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
+  type Point,
+} from './chart';
+import { useSwipeSteps } from './useSwipeSteps';
+import { runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
+import { CRACK_TEMP, type Run } from '@/lib/drills/sim';
+
+const GROUND = beanColor(326);
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+function morph(a: Run, b: Run, k: number): Point[] {
+  const n = Math.max(a.points.length, b.points.length);
+  const out: Point[] = [];
+  for (let i = 0; i < n; i++) {
+    const pa = a.points[Math.min(i, a.points.length - 1)];
+    const pb = b.points[Math.min(i, b.points.length - 1)];
+    out.push({ minute: lerp(pa.minute, pb.minute, k), temp: lerp(pa.temp, pb.temp, k) });
+  }
+  return out;
+}
+
+function blendSettings(a: Setting[], b: Setting[], k: number): Setting[] {
+  return a.map((s, i) => {
+    const t = b[i];
+    if (typeof s.value === 'number' && typeof t.value === 'number') return { ...s, value: lerp(s.value, t.value, k) };
+    return k < 0.5 ? s : t;
+  });
+}
+
+const showSetting = (s: Setting) => (typeof s.value === 'string' ? s.value : s.clock ? clock(s.value) : `${Math.round(s.value)}${s.unit ?? ''}`);
+
+// What the big number says: crack time against its window, or time since crack.
+function headline(drill: Drill, run: Run, value: number) {
+  if (drill.headline === 'crack') {
+    const t = drill.try.kind === 'crack-window' ? drill.try.target : { from: 0, to: Infinity };
+    return { label: `first crack${value < t.from ? ', early' : value > t.to ? ', late' : ', on target'}`, value };
+  }
+  const window = drill.try.kind === 'drop' ? drill.try.development : { from: 0, to: Infinity };
+  const label = value < 0.2 ? 'since first crack' : value < window.from ? 'since crack, too short' : value > window.to ? 'since crack, too long' : 'since crack, on target';
+  return { label, value };
+}
+
+const headlineValue = (drill: Drill, run: Run) => {
+  if (drill.headline === 'crack') return run.crack ?? 13;
+  return run.points[run.points.length - 1].minute - (run.crack ?? 0);
+};
+
+export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn: () => void; onHome: () => void }) {
+  const beats = drill.beats;
+  const last = beats.length - 1;
+  const runs = runsFor(drill);
+  const [chartRef, { width, height }] = useChartSize();
+  const stepWidth = clamp(width * 0.6, 180, 340);
+  const { position, step, handlers, current } = useSwipeSteps(beats.length, stepWidth);
+
+  const story = clamp(position, 0, last);
+  const from = Math.floor(story);
+  const to = Math.min(last, from + 1);
+  const k = story - from;
+  const line = morph(runs.main[from], runs.main[to], k);
+  const end = line[line.length - 1];
+  const value = lerp(headlineValue(drill, runs.main[from]), headlineValue(drill, runs.main[to]), k);
+  const head = headline(drill, runs.main[from], value);
+  const settingsOf = (i: number) => {
+    const s = beats[i].settings;
+    return typeof s === 'function' ? s(runs.main[i]) : s;
+  };
+  const settings = blendSettings(settingsOf(from), settingsOf(to), k);
+  const target = drill.target(runs.main[0]);
+  const { x, y } = roastScale(width, height);
+  const nearness = (i: number) => clamp(1 - Math.abs(story - i) * 1.6, 0, 1);
+  const crackMinute = lerp(runs.main[from].crack ?? 13, runs.main[to].crack ?? 13, k);
+
+  return (
+    <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden" style={{ backgroundColor: GROUND, color: INK }}>
+      <h1 className="sr-only">{drill.title}: lesson</h1>
+      <div className="flex w-full flex-1 cursor-grab touch-pan-y select-none flex-col active:cursor-grabbing" {...handlers}>
+        <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
+          <div>
+            <div className="text-6xl font-semibold leading-none tracking-tight">{clock(head.value)}</div>
+            <div className="mt-2 text-lg">{head.label}</div>
+          </div>
+          <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}</div>
+        </div>
+
+        <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
+          <svg width={width} height={height} className="absolute inset-0" aria-hidden="true">
+            <TargetBand from={target.from} to={target.to} x={x} height={height} />
+            <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
+            {beats.map((beat, i) => {
+              const ghost = runs.compare[i];
+              const o = nearness(i);
+              if (!ghost || !beat.compare || o === 0) return null;
+              return (
+                <g key={`ghost-${i}`} opacity={o}>
+                  <path d={pointsPath(ghost.points, x, y)} fill="none" stroke={INK} strokeOpacity={0.35} strokeWidth={4} strokeLinecap="round" />
+                  {/* A legend: lines this close together leave no room for labels on them. */}
+                  <g transform="translate(52 52)" fontSize={15} fill={INK}>
+                    <line x1={0} x2={26} y1={0} y2={0} stroke={INK} strokeWidth={6} strokeLinecap="round" />
+                    <text x={36} y={5}>{beat.compare.mainLabel}</text>
+                    <line x1={0} x2={26} y1={26} y2={26} stroke={INK} strokeOpacity={0.35} strokeWidth={4} strokeLinecap="round" />
+                    <text x={36} y={31}>{beat.compare.label}</text>
+                  </g>
+                </g>
+              );
+            })}
+            <path d={pointsPath(line, x, y)} fill="none" stroke={INK} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
+            {beats.map((beat, i) => beat.showDip && (
+              <g key={`dip-${i}`}>
+                <Mark x={x(runs.main[i].turning.minute)} y={y(runs.main[i].turning.temp)} label={`${Math.round(runs.main[i].turning.temp)}°F`} color={GROUND} opacity={nearness(i)} />
+                {runs.compare[i] && (
+                  <g opacity={nearness(i) * 0.7}>
+                    <circle cx={x(runs.compare[i]!.turning.minute)} cy={y(runs.compare[i]!.turning.temp)} r={6} fill={GROUND} stroke={INK} strokeWidth={3} />
+                    <text x={x(runs.compare[i]!.turning.minute) + 14} y={y(runs.compare[i]!.turning.temp) + 5} fontSize={14} fill={INK}>{Math.round(runs.compare[i]!.turning.temp)}°F</text>
+                  </g>
+                )}
+              </g>
+            ))}
+            {drill.headline === 'crack'
+              ? <circle cx={x(crackMinute)} cy={y(CRACK_TEMP)} r={9} fill={INK} />
+              : (
+                <g>
+                  <Mark x={x(crackMinute)} y={y(CRACK_TEMP)} label="First crack" color={GROUND} />
+                  <circle cx={x(end.minute)} cy={y(end.temp)} r={9} fill={INK} />
+                </g>
+              )}
+          </svg>
+        </div>
+
+        <dl className="mx-auto grid w-full max-w-xl grid-cols-3 gap-3 px-6 text-lg tabular-nums">
+          {settings.map((s) => (
+            <div key={s.label}><dt className="text-base opacity-75">{s.label}</dt><dd className="font-semibold leading-tight">{showSetting(s)}</dd></div>
+          ))}
+        </dl>
+
+        <div className="relative mx-auto mt-5 h-36 w-full max-w-xl shrink-0">
+          {beats.map((beat, i) => (
+            <div
+              key={beat.title}
+              aria-hidden={i !== current}
+              className="absolute inset-x-6 top-0"
+              style={{ transform: `translateX(${(i - position) * stepWidth}px)`, opacity: clamp(1 - Math.abs(i - story) * 2.2, 0, 1) }}
+            >
+              <h2 className="text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-tight">{beat.title}</h2>
+              <p className="mt-3 max-w-[42ch] text-lg leading-snug">{beat.body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <p className="sr-only" aria-live="polite">{beats[current].title}. {beats[current].body}</p>
+
+      <nav aria-label="Lesson steps" className="mx-auto flex w-full max-w-xl items-center justify-between px-6 pb-6">
+        {current === 0
+          ? <button type="button" onClick={onHome} className="min-h-12 min-w-20 rounded-lg text-left text-lg font-semibold outline-offset-2 focus-visible:outline-3">Drills</button>
+          : <button type="button" onClick={() => step(-1)} className="min-h-12 min-w-20 rounded-lg text-left text-lg font-semibold outline-offset-2 focus-visible:outline-3">Back</button>}
+        <span className="text-lg tabular-nums">{current === 0 ? 'Swipe left' : `${current + 1} of ${beats.length}`}</span>
+        <button
+          type="button"
+          onClick={() => (current === last ? onYourTurn() : step(1))}
+          className="min-h-12 min-w-20 rounded-lg px-4 text-lg font-semibold outline-offset-2 focus-visible:outline-3"
+          style={{ backgroundColor: INK, color: GROUND }}
+        >
+          {current === last ? 'Your turn' : 'Next'}
+        </button>
+      </nav>
+    </main>
+  );
+}

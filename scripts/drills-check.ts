@@ -1,0 +1,75 @@
+// Checks that every drill still tells the truth about the calibrated model: the lesson's
+// words match its simulated roasts, and every Try can be won without being trivial.
+// Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
+
+import { DRILLS, drillById, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, type CrackWindowTry } from '../lib/drills/catalog';
+import { preheatFor, simulate } from '../lib/drills/sim';
+
+let failures = 0;
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`);
+  if (!ok) failures++;
+};
+const clock = (m: number | null) => (m === null ? 'never' : `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`);
+const inWindow = (m: number | null, w = CRACK_TARGET) => m !== null && m >= w.from && m <= w.to;
+
+function crackLesson(id: string, expect: ('on' | 'late' | 'early')[], compareExpect: (null | 'on' | 'late' | 'early')[]) {
+  const drill = drillById(id)!;
+  const { main, compare } = runsFor(drill);
+  const state = (m: number | null) => (m === null || m > CRACK_TARGET.to ? 'late' : m < CRACK_TARGET.from ? 'early' : 'on');
+  expect.forEach((e, i) => check(state(main[i].crack) === e, `${id} step ${i + 1} cracks ${e} (${clock(main[i].crack)}): "${drill.beats[i].title}"`));
+  compareExpect.forEach((e, i) => {
+    if (e === null) return;
+    check(state(compare[i]?.crack ?? null) === e, `${id} step ${i + 1} faint line cracks ${e} (${clock(compare[i]?.crack ?? null)})`);
+  });
+}
+
+crackLesson('running-late', ['on', 'late', 'late', 'on', 'on'], [null, 'on', 'on', 'late', 'late']);
+crackLesson('racing-ahead', ['on', 'early', 'early', 'on'], [null, 'on', 'on', 'early']);
+
+{
+  const { main } = runsFor(drillById('running-late')!);
+  check(main[2].turning.temp < runsFor(drillById('running-late')!).compare[2]!.turning.temp, 'running-late: the bigger batch dips lower');
+  const ahead = runsFor(drillById('racing-ahead')!);
+  check(ahead.main[2].turning.temp > ahead.compare[2]!.turning.temp, 'racing-ahead: the smaller batch dips less');
+  const early = ((ahead.compare[1]!.crack ?? 0) - (ahead.main[1].crack ?? 0)) * 60;
+  check(early >= 90 && early < 120, `racing-ahead: "almost two minutes early" (${Math.round(early)} s before the 500 g roast)`);
+}
+
+{
+  const drop = drillById('when-to-drop')!;
+  const { main } = runsFor(drop);
+  const dev = main.map((r) => r.points[r.points.length - 1].minute - (r.crack ?? 0));
+  check(dev[1] < DEVELOPMENT_TARGET.from, `when-to-drop step 2 is too short (${clock(dev[1])})`);
+  check(dev[2] > DEVELOPMENT_TARGET.to, `when-to-drop step 3 is too long (${clock(dev[2])})`);
+  check(inWindow(dev[3], DEVELOPMENT_TARGET), `when-to-drop step 4 is on target (${clock(dev[3])})`);
+  check(main.every((r) => inWindow(r.crack)), 'when-to-drop: the lesson roast cracks on target');
+}
+
+// Every crack-window Try: the default settings miss, a drum setting inside the slider hits.
+for (const drill of DRILLS) {
+  if (drill.try.kind !== 'crack-window') continue;
+  const t: CrackWindowTry = drill.try;
+  for (const batch of [t.batch.min, t.batch.first, t.batch.max]) {
+    const asIs = simulate({ batch, preheat: 390, heat: () => 0.75 }).crack;
+    check(!inWindow(asIs, t.target), `${drill.id} ${batch} g: default settings miss the target (${clock(asIs)})`);
+    const drum = preheatFor(batch, 0.75, (t.target.from + t.target.to) / 2);
+    check(drum >= 350 && drum <= 450, `${drill.id} ${batch} g: the drum slider can reach on-pace (${Math.round(drum)}°F)`);
+    const fixed = simulate({ batch, preheat: Math.round(drum / 5) * 5, heat: () => 0.75 }).crack;
+    check(inWindow(fixed, t.target), `${drill.id} ${batch} g: nearest slider step hits the target (${clock(fixed)})`);
+  }
+}
+
+// The drop Try's roast cracks near 9:00 for every batch.
+{
+  const t = drillById('when-to-drop')!.try;
+  if (t.kind === 'drop') {
+    for (const batch of [t.batch.min, t.batch.max]) {
+      const crack = simulate({ batch, preheat: preheatFor(batch, 0.75, 9), heat: () => 0.75 }).crack;
+      check(inWindow(crack), `when-to-drop ${batch} g: roast cracks near 9:00 (${clock(crack)})`);
+    }
+  }
+}
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll drill checks pass');
+process.exit(failures ? 1 : 0);
