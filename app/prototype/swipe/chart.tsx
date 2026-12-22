@@ -10,6 +10,23 @@ export const clock = (minute: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+// Bean color by temperature. All stops are light enough for dark ink.
+const COLORS: [number, [number, number, number]][] = [
+  [295, [168, 186, 124]],
+  [318, [222, 196, 98]],
+  [332, [221, 170, 84]],
+  [352, [199, 137, 76]],
+];
+
+export function beanColor(temp: number): string {
+  let i = 1;
+  while (i < COLORS.length - 1 && temp > COLORS[i][0]) i++;
+  const [t0, a] = COLORS[i - 1];
+  const [t1, b] = COLORS[i];
+  const k = Math.min(1, Math.max(0, (temp - t0) / (t1 - t0)));
+  return `rgb(${a.map((v, c) => Math.round(v + (b[c] - v) * k)).join(' ')})`;
+}
+
 export function useChartSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 390, height: 300 });
@@ -47,11 +64,39 @@ export function Bean({ x, y, color }: { x: number; y: number; color: string }) {
   );
 }
 
-export function Mark({ x, y, label, color, opacity = 1 }: { x: number; y: number; label: string; color: string; opacity?: number }) {
+export function Mark({ x, y, label, color, opacity = 1, above = false }: { x: number; y: number; label: string; color: string; opacity?: number; above?: boolean }) {
   return (
     <g opacity={opacity} transform={`translate(${x} ${y})`}>
       <circle r={8} fill={color} stroke={INK} strokeWidth={4} />
-      <text y={32} textAnchor="middle" fontSize={16} fontWeight={600} fill={INK}>{label}</text>
+      <text y={above ? -18 : 32} textAnchor="middle" fontSize={16} fontWeight={600} fill={INK}>{label}</text>
+    </g>
+  );
+}
+
+// Whole-roast view: 0-12.5 minutes across, 200-420°F up.
+export const ROAST_MINUTES = 12.5;
+export function roastScale(width: number, height: number) {
+  return {
+    x: (m: number) => 20 + (m / ROAST_MINUTES) * (width - 40),
+    y: tempScale(height, 200, 420),
+  };
+}
+
+// The first-crack window to aim for, as a soft band with its label.
+export function TargetBand({ from, to, x, height }: { from: number; to: number; x: (m: number) => number; height: number }) {
+  return (
+    <g>
+      <rect x={x(from)} y={8} width={x(to) - x(from)} height={height - 16} fill={INK} opacity={0.08} rx={6} />
+      <text x={(x(from) + x(to)) / 2} y={28} textAnchor="middle" fontSize={14} fill={INK}>target</text>
+    </g>
+  );
+}
+
+// A small labelled tick along the time axis, for orientation.
+export function MinuteTicks({ x, height, minutes }: { x: (m: number) => number; height: number; minutes: number[] }) {
+  return (
+    <g fill={INK} fontSize={13} opacity={0.7}>
+      {minutes.map((m) => <text key={m} x={x(m)} y={height - 4} textAnchor="middle">{m} min</text>)}
     </g>
   );
 }

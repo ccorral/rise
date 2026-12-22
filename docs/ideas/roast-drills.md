@@ -35,7 +35,7 @@ Usability is the product. Prof. Steven Abbott's free simulator already lets peop
 
 1. Calibrate the engine, including the temperature dip after charging, which it lacks today.
 2. Let the engine start mid-roast, save and restore its state, and play scripted control changes.
-3. Build one complete Watch → Try → Rewind loop, provisionally The Stall, with varied attempts.
+3. Build one complete Watch → Try → Rewind loop with varied attempts. The first drill is **Running late for first crack** (decided 2026-12-22): batch size and drum temperature at charge, which the calibration data supports best, replacing The Stall.
 
 Alongside calibration, prototype the swipe interaction with a hand-drawn curve to test the feel without waiting for the physics.
 
@@ -55,7 +55,7 @@ Alongside calibration, prototype the swipe interaction with a hand-drawn curve t
 
 - Which 5 newcomers can we watch use it?
 - What would make us stop? Proposed: calibration misses its bar, or most testers don't retry.
-- If the data doesn't support The Stall's lesson, which drill goes first?
+- Can The Stall come back honestly? It needs data with big air changes and air being turned down, or a smaller, realistic dip.
 
 ## Later: Full Roasts
 
@@ -97,5 +97,11 @@ A full roast needs believable physics across every phase, so it comes after cali
 - In the calibrated model, jumping air from 30% to 85% causes a dip (about 15 → 9°F/min) that partly recovers on its own, not the collapse to about 1°F/min that the prototype shows. First crack comes 27 s later.
 - The logs never go above 73% air and never turn air down, so a big air jump and its recovery are outside the data.
 - So "too much air causes a stall" overstates what the data supports. Decide the first drill with this in mind.
+
+**Running late drill** (prototype, 2026-12-22, every curve from the calibrated model)
+
+- Lesson: 500 g cracks at 8:49, 650 g at the same settings at 9:57, and 650 g with the drum 20°F hotter at 8:34. Heat raised to 85% at 2:00 gives 9:08; the same change at 6:00 gives 9:36.
+- Try: at default settings, batches of 600-800 g crack at 9:35-11:00 against a target of 8:30-9:30. A hotter drum or early heat brings them on target, and overdoing either overshoots.
+- "Early heat beats late heat" relies on burner sensitivity, which the logs measure weakly, so the lesson is worded modestly.
 
 **Prior art:** [Prof. Abbott's virtual roaster](https://www.baristahustle.com/?p=422004)
