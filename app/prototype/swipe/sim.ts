@@ -60,6 +60,8 @@ export function preheatFor(batch: number, heat: number, crackMinute: number): nu
   return (low + high) / 2;
 }
 
+const clampUnit = (v: number) => Math.min(1, Math.max(0, v));
+
 // Temperature on a path at a given minute.
 export function tempAt(points: Point[], minute: number): number {
   const i = Math.min(points.length - 1, Math.max(0, Math.round(minute * 60)));
@@ -71,8 +73,13 @@ export function paceVersus(reference: Point[], minute: number, temp: number): nu
   const turn = reference.reduce((low, p, i) => (p.temp < reference[low].temp ? i : low), 0);
   if (minute * 60 < turn + 30) return null;
   // Find when the reference reached your temperature: later than now means you're ahead.
-  for (let i = turn; i < reference.length; i++) {
-    if (reference[i].temp >= temp) return reference[i].minute - minute;
+  // Interpolate between its one-second points, or the answer jumps between neighbours.
+  for (let i = turn + 1; i < reference.length; i++) {
+    const a = reference[i - 1], b = reference[i];
+    if (b.temp >= temp) {
+      const k = b.temp === a.temp ? 0 : (temp - a.temp) / (b.temp - a.temp);
+      return a.minute + clampUnit(k) * (b.minute - a.minute) - minute;
+    }
   }
-  return reference[reference.length - 1].minute - minute;
+  return null; // hotter than the reference ever gets: no fair comparison
 }

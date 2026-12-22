@@ -18,10 +18,13 @@ const seconds = (minutes: number) => {
   return s < 60 ? `${s} s` : clock(Math.abs(minutes));
 };
 
+// The live readout moves in 5-second steps, so it counts calmly rather than ticking every frame.
+const PACE_STEP = 5 / 60;
 function paceText(pace: number | null) {
   if (pace === null) return 'beans just went in';
-  if (Math.abs(pace) < 5 / 60) return 'on pace';
-  return pace < 0 ? `${seconds(pace)} behind` : `${seconds(pace)} ahead`;
+  const rounded = Math.round(pace / PACE_STEP) * PACE_STEP;
+  if (rounded === 0) return 'on pace';
+  return rounded < 0 ? `${seconds(rounded)} behind` : `${seconds(rounded)} ahead`;
 }
 
 function verdict(crack: number | null) {
@@ -45,10 +48,12 @@ export function TryLate({ onLesson }: { onLesson: () => void }) {
   const frameRef = useRef(0);
   const [chartRef, { width, height }] = useChartSize();
 
-  // The path that would crack in the middle of the target with steady heat.
+  // The path that would crack in the middle of the target with steady heat. It runs on
+  // past crack so late roasts still have something to compare with; it's drawn to crack.
   const onPace = useMemo(() => {
     const middle = (TARGET.from + TARGET.to) / 2;
-    return simulate({ batch, preheat: preheatFor(batch, 0.75, middle), heat: () => 0.75 }, 0).points;
+    const path = simulate({ batch, preheat: preheatFor(batch, 0.75, middle), heat: () => 0.75 }, 3);
+    return { all: path.points, drawn: path.points.filter((p) => p.minute <= (path.crack ?? Infinity)) };
   }, [batch]);
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
@@ -98,12 +103,12 @@ export function TryLate({ onLesson }: { onLesson: () => void }) {
   const temp = now?.temp ?? preheat;
   const color = beanColor(now?.bean ?? 75);
   const { x, y } = roastScale(width, height);
-  const pace = now && phase === 'running' ? paceVersus(onPace, now.minute, now.temp) : null;
+  const pace = now && phase === 'running' && crack === null ? paceVersus(onPace.all, now.minute, now.temp) : null;
 
   let title = 'Your turn';
   let body = `This batch is ${batch} g. Set the drum and the heat so first crack lands between ${clock(TARGET.from)} and ${clock(TARGET.to)}.`;
   if (phase === 'running') {
-    title = paceText(pace).replace(/^./, (c) => c.toUpperCase());
+    title = crack !== null ? 'First crack' : paceText(pace).replace(/^./, (c) => c.toUpperCase());
     body = 'Stay close to the dotted line. Turn the heat up if you’re falling behind.';
   }
   if (phase === 'done') ({ title, body } = verdict(crack));
@@ -123,7 +128,7 @@ export function TryLate({ onLesson }: { onLesson: () => void }) {
         <svg width={width} height={height} className="absolute inset-0" aria-hidden="true">
           <TargetBand from={TARGET.from} to={TARGET.to} x={x} height={height} />
           <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
-          <path d={pointsPath(onPace, x, y)} fill="none" stroke={INK} strokeWidth={2.5} strokeDasharray="2 8" strokeLinecap="round" />
+          <path d={pointsPath(onPace.drawn, x, y)} fill="none" stroke={INK} strokeWidth={2.5} strokeDasharray="2 8" strokeLinecap="round" />
           {previous && <path d={pointsPath(previous, x, y)} fill="none" stroke={INK} strokeOpacity={0.3} strokeWidth={5} strokeLinecap="round" />}
           {points.length > 1 && <path d={pointsPath(points, x, y)} fill="none" stroke={INK} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />}
           {crack !== null && <Mark x={x(crack)} y={y(CRACK_TEMP)} label="First crack" color={color} above />}
