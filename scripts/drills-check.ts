@@ -2,7 +2,7 @@
 // words match its simulated roasts, and every Try can be won without being trivial.
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
-import { DRILLS, drillById, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, type CrackWindowTry } from '../lib/drills/catalog';
+import { DRILLS, drillById, drillsByConcept, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, type CrackWindowTry } from '../lib/drills/catalog';
 import { preheatFor, simulate } from '../lib/drills/sim';
 
 let failures = 0;
@@ -69,6 +69,12 @@ for (const drill of DRILLS) {
       check(inWindow(crack), `when-to-drop ${batch} g: roast cracks near 9:00 (${clock(crack)})`);
     }
   }
+}
+
+{
+  // The home screen lists drills by concept. Grouping must not reorder the course.
+  const grouped = drillsByConcept().flatMap((g) => g.drills.map((d) => d.id)).join(', ');
+  check(grouped === DRILLS.map((d) => d.id).join(', '), `drills grouped by concept keep course order (${grouped})`);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll drill checks pass');

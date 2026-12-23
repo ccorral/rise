@@ -32,8 +32,19 @@ export type DropTry = {
   batch: { first: number; min: number; max: number };
 };
 
+// What a drill teaches. The home screen groups drills under these, in this order.
+export type Concept = { id: string; title: string; summary: string };
+
+export const CONCEPTS = [
+  { id: 'pacing', title: 'Pacing to first crack', summary: 'Batch size changes how fast a roast runs. Set the drum and the heat so first crack lands on time.' },
+  { id: 'finishing', title: 'Finishing the roast', summary: 'What happens after first crack, and when to end the roast.' },
+] as const satisfies readonly Concept[];
+
+export type ConceptId = (typeof CONCEPTS)[number]['id'];
+
 export type Drill = {
   id: string;
+  concept: ConceptId;
   title: string;
   summary: string;
   headline: 'crack' | 'development';
@@ -59,6 +70,7 @@ export const DEVELOPMENT_TARGET: Window = { from: 1.5, to: 2.5 };
 export const DRILLS: Drill[] = [
   {
     id: 'running-late',
+    concept: 'pacing',
     title: 'Running late',
     summary: 'A big batch slows everything down. Learn to plan for it.',
     headline: 'crack',
@@ -109,6 +121,7 @@ export const DRILLS: Drill[] = [
   },
   {
     id: 'racing-ahead',
+    concept: 'pacing',
     title: 'Racing ahead',
     summary: 'A small batch in a hot drum cracks too soon. Learn to slow it down.',
     headline: 'crack',
@@ -152,6 +165,7 @@ export const DRILLS: Drill[] = [
   },
   {
     id: 'when-to-drop',
+    concept: 'finishing',
     title: 'When to drop',
     summary: 'First crack starts the clock. Learn when to end the roast.',
     headline: 'development',
@@ -197,6 +211,11 @@ export const DRILLS: Drill[] = [
 ];
 
 export const drillById = (id: string) => DRILLS.find((d) => d.id === id);
+
+// The drills under each concept, in course order. Concepts with no drills yet are left out.
+export const drillsByConcept = () =>
+  CONCEPTS.map((concept) => ({ concept, drills: DRILLS.filter((d) => d.concept === concept.id) }))
+    .filter((group) => group.drills.length > 0);
 
 // Lesson roasts, computed once per drill.
 const lessonRuns = new Map<string, { main: Run[]; compare: (Run | null)[] }>();
