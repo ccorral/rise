@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { INK, beanColor, clock } from './chart';
-import { DRILLS, drillsByConcept } from '@/lib/drills/catalog';
+import { DRILLS, drillsByConcept, type Drill } from '@/lib/drills/catalog';
 import { useProgress, type DrillProgress } from '@/lib/drills/progress';
 
 // Each drill's band takes the bean color from its moment in the roast, so the page
 // browns as you go down, the way the beans do.
-const BAND_TEMPS = [318, 334, 352, 368];
+const BAND_TEMPS = [306, 318, 330, 341, 352]; // beanColor tops out at 352°F
 const bandColor = (i: number) => beanColor(BAND_TEMPS[i] ?? BAND_TEMPS[BAND_TEMPS.length - 1]);
 
 // Concept groups, each with the course position of its first drill (for the band colors).
@@ -18,10 +18,12 @@ const groups = drillsByConcept().map((group) => {
   return { ...group, first };
 });
 
-function status(p: DrillProgress | undefined) {
+function status(p: DrillProgress | undefined, drill: Drill) {
   if (!p || p.tries === 0) return { text: 'Not tried yet', done: false };
   const tries = p.tries === 1 ? '1 try' : `${p.tries} tries`;
   if (p.passed) return { text: `Done. ${tries}`, done: true };
+  // A phases drill records wrong answers, not seconds.
+  if (drill.try.kind === 'phases') return { text: `${tries}. Best: ${drill.try.stops - (p.bestOffBy ?? drill.try.stops)} of ${drill.try.stops} right`, done: false };
   if (p.bestOffBy === null || p.bestOffBy >= 999) return { text: `${tries}. Not there yet`, done: false };
   return { text: `${tries}. Closest: ${clock(p.bestOffBy / 60)} off`, done: false };
 }
@@ -57,7 +59,7 @@ export function DrillList() {
               </header>
               <ol className="flex flex-1 flex-col">
                 {drills.map((drill, j) => {
-                  const s = status(progress[drill.id]);
+                  const s = status(progress[drill.id], drill);
                   return (
                     <li key={drill.id} className="flex flex-1" style={{ backgroundColor: bandColor(first + j) }}>
                       <Link

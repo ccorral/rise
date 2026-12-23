@@ -12,6 +12,7 @@ import calibrated from '@/lib/physics/calibrated-params.json';
 export type Point = { minute: number; temp: number };
 
 export const CRACK_TEMP = 388; // °F, typical bean-probe reading at first crack
+export const DRY_END_TEMP = 338; // °F, median probe reading when the logs mark drying done (beans turn yellow)
 export const AIR = 0.3;        // air stays at the logs' usual setting in this drill
 const PARAMS = calibrated.params;
 const LAST_MINUTE = 13;
@@ -83,4 +84,22 @@ export function paceVersus(reference: Point[], minute: number, temp: number): nu
     }
   }
   return null; // hotter than the reference ever gets: no fair comparison
+}
+
+// The landmarks of a roast, and the phases between them.
+export type Landmark = 'charge' | 'turning' | 'dryEnd' | 'crack' | 'drop';
+export type Phase = 'drying' | 'browning' | 'development';
+export type Landmarks = Record<Landmark, RoastPoint>;
+
+export function landmarks(run: Run): Landmarks {
+  const { points, turning } = run;
+  const dryEnd = points.find((p) => p.minute > turning.minute && p.temp >= DRY_END_TEMP) ?? points[points.length - 1];
+  const crack = run.crack === null ? points[points.length - 1] : points[Math.min(points.length - 1, Math.round(run.crack * 60))];
+  return { charge: points[0], turning, dryEnd, crack, drop: points[points.length - 1] };
+}
+
+export function phaseAt(marks: Landmarks, minute: number): Phase {
+  if (minute < marks.dryEnd.minute) return 'drying';
+  if (minute < marks.crack.minute) return 'browning';
+  return 'development';
 }

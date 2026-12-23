@@ -3,7 +3,7 @@
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
 import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, type CrackWindowTry } from '../lib/drills/catalog';
-import { preheatFor, simulate } from '../lib/drills/sim';
+import { DRY_END_TEMP, landmarks, preheatFor, simulate } from '../lib/drills/sim';
 
 let failures = 0;
 const check = (ok: boolean, what: string) => {
@@ -83,6 +83,30 @@ for (const drill of DRILLS) {
   check(levelFor(dev[1], ROAST_LEVELS) === 'City', `roast-levels step 2 drops at City (${clock(dev[1])})`);
   check(levelFor(dev[2], ROAST_LEVELS) === 'City+', `roast-levels step 3 drops at City+ (${clock(dev[2])})`);
   check(main.every((r) => inWindow(r.crack)), 'roast-levels: the lesson roast cracks on target');
+}
+
+{
+  // The roast curve lesson quotes the calibration logs (55 roasts): the turning point in under a
+  // minute, drying ending near 4:15 at ~338°F, and phases of about 40% / 40% / 20%.
+  const drill = drillById('roast-curve')!;
+  const run = runsFor(drill).main[0];
+  const m = landmarks(run);
+  const share = (a: number, b: number) => (b - a) / m.drop.minute;
+  check(m.turning.minute < 1, `roast-curve: turning point in under a minute (${clock(m.turning.minute)})`);
+  check(m.dryEnd.minute >= 3.5 && m.dryEnd.minute <= 5.2, `roast-curve: drying ends inside the logs' range (${clock(m.dryEnd.minute)}, ${DRY_END_TEMP}°F)`);
+  check(Math.abs(share(0, m.dryEnd.minute) - 0.4) <= 0.05, `roast-curve: drying is "about 40%" (${Math.round(share(0, m.dryEnd.minute) * 100)}%)`);
+  check(Math.abs(share(m.dryEnd.minute, m.crack.minute) - 0.4) <= 0.05, `roast-curve: browning is "about 40%" (${Math.round(share(m.dryEnd.minute, m.crack.minute) * 100)}%)`);
+  check(Math.abs(share(m.crack.minute, m.drop.minute) - 0.2) <= 0.03, `roast-curve: development is "the last 20%" (${Math.round(share(m.crack.minute, m.drop.minute) * 100)}%)`);
+  check(Math.abs(m.crack.temp - 390) <= 5, `roast-curve: first crack "near 390°F" (${Math.round(m.crack.temp)}°F)`);
+  // Every batch the exercise can pick has room for a clear pause in each phase.
+  const t = drill.try;
+  if (t.kind === 'phases') {
+    for (const batch of [t.batch.min, t.batch.max]) {
+      const b = landmarks(simulate({ batch, preheat: preheatFor(batch, 0.75, 9), heat: () => 0.75 }, 2.2));
+      const room = Math.min(b.dryEnd.minute - b.turning.minute - 0.5 - 1 / 3, b.crack.minute - b.dryEnd.minute - 2 / 3, b.drop.minute - b.crack.minute - 1 / 3 - 0.2);
+      check(room >= 1, `roast-curve ${batch} g: every phase has room for a pause (${clock(room)} at least)`);
+    }
+  }
 }
 
 {

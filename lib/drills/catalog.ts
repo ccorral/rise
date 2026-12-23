@@ -1,7 +1,7 @@
 // The drills, in the order they're meant to be taken. Every curve comes from the
 // calibrated model, so changing a setup here changes what the lesson shows.
 
-import { simulate, type Run, type Setup } from './sim';
+import { landmarks, simulate, type Landmark, type Phase, type Run, type Setup } from './sim';
 
 export type Window = { from: number; to: number }; // minutes
 
@@ -15,6 +15,8 @@ export type Beat = {
   settings: Setting[] | ((run: Run) => Setting[]); // a function reads them off the simulated roast
   compare?: { setup: Setup; dropAfter?: number; label: string; mainLabel: string };
   showDip?: boolean;
+  focus?: Landmark; // for a 'landmark' drill: the point this step is about
+  phase?: Phase;    // for a 'landmark' drill: the stretch of the roast to shade
   band?: Window | null; // replaces the drill's band on this step, in minutes after first crack; null hides it
   title: string;
   body: string;
@@ -43,21 +45,29 @@ export type RoastLevel = { name: string; development: Window };
 export type Concept = { id: string; title: string; summary: string };
 
 export const CONCEPTS = [
+  { id: 'reading', title: 'Reading the roast', summary: 'What the roast curve shows, from charge to drop, and the landmarks roasters watch for.' },
   { id: 'pacing', title: 'Pacing to first crack', summary: 'Batch size changes how fast a roast runs. Set the drum and the heat so first crack lands on time.' },
   { id: 'finishing', title: 'Finishing the roast', summary: 'What happens after first crack, and when to end the roast.' },
 ] as const satisfies readonly Concept[];
 
 export type ConceptId = (typeof CONCEPTS)[number]['id'];
 
+// Watch a roast and name the phase it's in at each pause.
+export type PhasesTry = {
+  kind: 'phases';
+  stops: number;
+  batch: { first: number; min: number; max: number };
+};
+
 export type Drill = {
   id: string;
   concept: ConceptId;
   title: string;
   summary: string;
-  headline: 'crack' | 'development';
+  headline: 'crack' | 'development' | 'landmark';
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
-  try: CrackWindowTry | DropTry;
+  try: CrackWindowTry | DropTry | PhasesTry;
 };
 
 const steady = (heat: number) => () => heat;
@@ -71,6 +81,18 @@ const dropSettings = (run: Run): Setting[] => {
     { label: 'Beans at', value: Math.round(end.temp), unit: '°F' },
   ];
 };
+// For the curve lesson: how long each phase ran, and its share of the roast.
+const phaseSettings = (run: Run): Setting[] => {
+  const m = landmarks(run);
+  const total = m.drop.minute;
+  const share = (a: number, b: number) => `${Math.round(((b - a) / total) * 100)}%`;
+  return [
+    { label: 'Drying', value: share(0, m.dryEnd.minute) },
+    { label: 'Browning', value: share(m.dryEnd.minute, m.crack.minute) },
+    { label: 'Development', value: share(m.crack.minute, total) },
+  ];
+};
+
 export const CRACK_TARGET: Window = { from: 8.5, to: 9.5 };
 export const DEVELOPMENT_TARGET: Window = { from: 1.5, to: 2.5 };
 export const ROAST_LEVELS: RoastLevel[] = [
@@ -86,7 +108,50 @@ export function levelFor(development: number, levels: RoastLevel[]): string {
   return `past ${levels[levels.length - 1].name}`;
 }
 
+const CURVE_ROAST: Setup = { batch: 500, preheat: 390, heat: steady(0.75) };
+
 export const DRILLS: Drill[] = [
+  {
+    id: 'roast-curve',
+    concept: 'reading',
+    title: 'The roast curve',
+    summary: 'From charge to drop: the turning point, drying, browning and first crack.',
+    headline: 'landmark',
+    target: () => ({ from: 0, to: 0 }),
+    beats: [
+      {
+        setup: CURVE_ROAST, dropAfter: 2.2, settings: phaseSettings, band: null, focus: 'charge',
+        title: 'Charge: the beans go in',
+        body: 'The probe starts out reading the hot, empty drum. Room-temperature beans pull it down fast.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 2.2, settings: phaseSettings, band: null, focus: 'turning',
+        title: 'The turning point',
+        body: 'It bottoms out in under a minute, then climbs. That’s normal: the probe now reads the beans.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 2.2, settings: phaseSettings, band: null, focus: 'dryEnd', phase: 'drying',
+        title: 'Drying: about 40% of the roast',
+        body: 'Water leaves the beans. Around 340°F on this probe they turn from green to yellow.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 2.2, settings: phaseSettings, band: null, focus: 'crack', phase: 'browning',
+        title: 'Browning: about 40% more',
+        body: 'From yellow to first crack. Sugars brown and most of the coffee’s aroma forms.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 2.2, settings: phaseSettings, band: null, focus: 'crack',
+        title: 'First crack: you can hear it',
+        body: 'Steam and gas build up inside each bean until it pops open, near 390°F on this probe.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 2.2, settings: phaseSettings, band: null, focus: 'drop', phase: 'development',
+        title: 'Development: the last 20%',
+        body: 'From first crack to the drop. It’s short, and it’s where you choose the roast level.',
+      },
+    ],
+    try: { kind: 'phases', stops: 5, batch: { first: 500, min: 400, max: 650 } },
+  },
   {
     id: 'running-late',
     concept: 'pacing',

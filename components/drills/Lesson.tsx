@@ -6,7 +6,7 @@ import {
 } from './chart';
 import { useSwipeSteps } from './useSwipeSteps';
 import { levelFor, runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
-import { CRACK_TEMP, type Run } from '@/lib/drills/sim';
+import { CRACK_TEMP, landmarks, type Landmark, type Phase, type Run } from '@/lib/drills/sim';
 
 const GROUND = beanColor(326);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -46,6 +46,11 @@ function headline(drill: Drill, run: Run, value: number) {
   return { label, value };
 }
 
+const LANDMARK_NAMES: Record<Landmark, string> = {
+  charge: 'charge', turning: 'turning point', dryEnd: 'drying ends', crack: 'first crack', drop: 'drop',
+};
+const PHASE_NAMES: Record<Phase, string> = { drying: 'drying', browning: 'browning', development: 'development' };
+
 const headlineValue = (drill: Drill, run: Run) => {
   if (drill.headline === 'crack') return run.crack ?? 13;
   return run.points[run.points.length - 1].minute - (run.crack ?? 0);
@@ -83,20 +88,38 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   const nearness = (i: number) => clamp(1 - Math.abs(story - i) * 1.6, 0, 1);
   const crackMinute = lerp(runs.main[from].crack ?? 13, runs.main[to].crack ?? 13, k);
 
+  // A 'landmark' drill: the headline and a marker glide from one step's landmark to the next.
+  const isLandmark = drill.headline === 'landmark';
+  const focusPoint = (i: number) => landmarks(runs.main[i])[beats[i].focus ?? 'drop'];
+  const focus = isLandmark ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
+  const marks = isLandmark ? landmarks(runs.main[0]) : null;
+  const phaseSpan = (p: Phase) => marks && (p === 'drying' ? [marks.charge, marks.dryEnd] : p === 'browning' ? [marks.dryEnd, marks.crack] : [marks.crack, marks.drop]);
+  const shaded = isLandmark && nearest.phase ? phaseSpan(nearest.phase) : null;
+
   return (
     <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden" style={{ backgroundColor: GROUND, color: INK }}>
       <h1 className="sr-only">{drill.title}: lesson</h1>
       <div className="flex w-full flex-1 cursor-grab touch-pan-y select-none flex-col active:cursor-grabbing" {...handlers}>
         <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
           <div>
-            <div className="text-6xl font-semibold leading-none tracking-tight">{clock(head.value)}</div>
-            <div className="mt-2 text-lg">{head.label}</div>
+            {focus ? (
+              <>
+                <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(focus.temp)}°F</div>
+                <div className="mt-2 text-lg">{LANDMARK_NAMES[nearest.focus ?? 'drop']}, {clock(focus.minute)}</div>
+              </>
+            ) : (
+              <>
+                <div className="text-6xl font-semibold leading-none tracking-tight">{clock(head.value)}</div>
+                <div className="mt-2 text-lg">{head.label}</div>
+              </>
+            )}
           </div>
           <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}</div>
         </div>
 
         <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
           <svg width={width} height={height} className="absolute inset-0" aria-hidden="true">
+            {shaded && <TargetBand from={shaded[0].minute} to={shaded[1].minute} x={x} height={height} label={PHASE_NAMES[nearest.phase!]} />}
             {target && <TargetBand from={target.from} to={target.to} x={x} height={height} label={bandLabel} />}
             <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
             {beats.map((beat, i) => {
@@ -128,7 +151,9 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
                 )}
               </g>
             ))}
-            {drill.headline === 'crack'
+            {focus
+              ? <circle cx={x(focus.minute)} cy={y(focus.temp)} r={9} fill={INK} />
+              : drill.headline === 'crack'
               ? <circle cx={x(crackMinute)} cy={y(CRACK_TEMP)} r={9} fill={INK} />
               : (
                 <g>
