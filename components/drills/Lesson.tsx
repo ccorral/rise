@@ -4,6 +4,7 @@ import {
   INK, Mark, MinuteTicks, RorCurve, TargetBand, rorScale, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
   type Point,
 } from './chart';
+import { DrillTitle } from './DrillTitle';
 import { useEffect, useRef, useState } from 'react';
 import { CrackAudio } from './crackAudio';
 import { useSwipeSteps } from './useSwipeSteps';
@@ -171,7 +172,7 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
               </>
             )}
           </div>
-          <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}</div>
+          <div className="max-w-[9rem] text-right text-lg leading-tight"><DrillTitle id={drill.id}>{drill.title}</DrillTitle></div>
         </div>
 
         <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { INK, beanColor, clock } from './chart';
+import { DrillTitle } from './DrillTitle';
 import { DRILLS, drillsByConcept, type Drill } from '@/lib/drills/catalog';
 import { useProgress, type DrillProgress } from '@/lib/drills/progress';
 
@@ -64,6 +65,7 @@ export function DrillList() {
                     <li key={drill.id} className="flex flex-1" style={{ backgroundColor: bandColor(first + j) }}>
                       <Link
                         href={`/drills/${drill.id}`}
+                        transitionTypes={['nav-forward']}
                         className="group mx-auto flex w-full max-w-xl items-start gap-5 px-6 py-8 outline-offset-[-6px] focus-visible:outline-3"
                         style={{ outlineColor: INK }}
                       >
@@ -73,7 +75,7 @@ export function DrillList() {
                           style={{ borderColor: INK, backgroundColor: s.done ? INK : 'transparent' }}
                         />
                         <span className="flex-1">
-                          <span className="block text-[2rem] font-semibold leading-tight tracking-tight">{drill.title}</span>
+                          <DrillTitle id={drill.id} className="block text-[2rem] font-semibold leading-tight tracking-tight">{drill.title}</DrillTitle>
                           <span className="mt-2 block max-w-[34ch] text-lg leading-snug">{drill.summary}</span>
                           <span className="mt-4 block text-base tabular-nums opacity-80">{s.text}</span>
                         </span>

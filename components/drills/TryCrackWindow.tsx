@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bean, INK, Mark, MinuteTicks, RorCurve, TargetBand, beanColor, clock, pointsPath, roastScale, rorScale, useChartSize } from './chart';
+import { DrillTitle } from './DrillTitle';
 import { NavButton, Slider } from './Slider';
 import type { CrackWindowTry, Drill } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
@@ -150,7 +151,7 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
             {rorNow !== null && <>, rising <span className="font-semibold">{Math.max(0, rorNow).toFixed(0)}°F/min</span></>}
           </div>
         </div>
-        <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}<br /><span className="opacity-75">{clock(now?.minute ?? 0)} · {batch} g</span></div>
+        <div className="max-w-[9rem] text-right text-lg leading-tight"><DrillTitle id={drill.id}>{drill.title}</DrillTitle><br /><span className="opacity-75">{clock(now?.minute ?? 0)} · {batch} g</span></div>
       </div>
 
       <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">

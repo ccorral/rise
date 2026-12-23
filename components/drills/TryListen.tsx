@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CrackAudio } from './crackAudio';
 import { Bean, INK, Mark, MinuteTicks, beanColor, clock, pointsPath, roastScale, useChartSize } from './chart';
+import { DrillTitle } from './DrillTitle';
 import { NavButton } from './Slider';
 import type { Drill, ListenTry } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
@@ -128,7 +129,7 @@ export function TryListen({ drill, onLesson, onHome }: { drill: Drill & { try: L
           <div className="text-6xl font-semibold leading-none tracking-tight">{running ? '—' : `${Math.round(now?.temp ?? 75)}°F`}</div>
           <div className="mt-2 text-lg">{running ? 'numbers hidden' : 'bean probe'}</div>
         </div>
-        <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}<br /><span className="opacity-75">{running ? '–:–– · ' : `${clock(now?.minute ?? 0)} · `}{batch} g</span></div>
+        <div className="max-w-[9rem] text-right text-lg leading-tight"><DrillTitle id={drill.id}>{drill.title}</DrillTitle><br /><span className="opacity-75">{running ? '–:–– · ' : `${clock(now?.minute ?? 0)} · `}{batch} g</span></div>
       </div>
 
       <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Bean, INK, Mark, MinuteTicks, TargetBand, beanColor, clock, pointsPath, roastScale, useChartSize } from './chart';
+import { DrillTitle } from './DrillTitle';
 import { NavButton } from './Slider';
 import type { Drill, PhasesTry } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
@@ -134,7 +135,7 @@ export function TryPhases({ drill, onLesson, onHome }: { drill: Drill & { try: P
           <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(now?.temp ?? 75)}°F</div>
           <div className="mt-2 text-lg">bean probe</div>
         </div>
-        <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}<br /><span className="opacity-75">{clock(minute)} · {batch} g</span></div>
+        <div className="max-w-[9rem] text-right text-lg leading-tight"><DrillTitle id={drill.id}>{drill.title}</DrillTitle><br /><span className="opacity-75">{clock(minute)} · {batch} g</span></div>
       </div>
 
       <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { startTransition, useState, ViewTransition } from 'react';
 import { Lesson } from './Lesson';
 import { TryCrackWindow } from './TryCrackWindow';
 import { TryDrop } from './TryDrop';
@@ -13,8 +13,19 @@ import { drillById, type CrackWindowTry, type Drill, type DropTry, type ListenTr
 export function DrillPlayer({ id }: { id: string }) {
   const drill = drillById(id)!;
   const router = useRouter();
-  const [mode, setMode] = useState<'watch' | 'try'>('watch');
-  const home = () => router.push('/');
+  const [mode, setModeNow] = useState<'watch' | 'try'>('watch');
+  // Going back to the list slides the other way from opening a drill (see PageSlide).
+  const home = () => router.push('/', { transitionTypes: ['nav-back'] });
+  // Switching between the lesson and your turn is a transition, so the screens crossfade.
+  const setMode = (next: 'watch' | 'try') => startTransition(() => setModeNow(next));
+  return (
+    <ViewTransition key={mode} enter="auto" exit="auto" default="none">
+      <div>{screen(drill, mode, setMode, home)}</div>
+    </ViewTransition>
+  );
+}
+
+function screen(drill: Drill, mode: 'watch' | 'try', setMode: (m: 'watch' | 'try') => void, home: () => void) {
   if (mode === 'watch') return <Lesson drill={drill} onYourTurn={() => setMode('try')} onHome={home} />;
   if (drill.try.kind === 'listen') return <TryListen drill={drill as Drill & { try: ListenTry }} onLesson={() => setMode('watch')} onHome={home} />;
   if (drill.try.kind === 'phases') return <TryPhases drill={drill as Drill & { try: PhasesTry }} onLesson={() => setMode('watch')} onHome={home} />;
