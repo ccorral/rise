@@ -111,7 +111,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
           <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(now?.temp ?? 75)}°F</div>
           <div className="mt-2 text-lg">bean probe</div>
         </div>
-        <div className="text-right text-lg leading-tight">{clock(now?.minute ?? 0)}<br />{batch} g</div>
+        <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}<br /><span className="opacity-75">{clock(now?.minute ?? 0)} · {batch} g</span></div>
       </div>
 
       <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">

@@ -124,7 +124,7 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
           <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(now?.temp ?? preheat)}°F</div>
           <div className="mt-2 text-lg">{phase === 'ready' ? 'drum, before the beans go in' : 'bean probe'}</div>
         </div>
-        <div className="text-right text-lg leading-tight">{clock(now?.minute ?? 0)}<br />{batch} g</div>
+        <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}<br /><span className="opacity-75">{clock(now?.minute ?? 0)} · {batch} g</span></div>
       </div>
 
       <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
@@ -140,8 +140,8 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
       </div>
 
       <div className="mx-auto grid w-full max-w-xl gap-1 px-6 text-lg">
-        <Slider label="Drum at start" value={preheat} min={350} max={450} step={5} unit="°F" disabled={phase !== 'ready'} onChange={setPreheat} ground={color} />
-        <Slider label="Heat" value={heat} min={0} max={100} unit="%" disabled={phase === 'done'} onChange={changeHeat} ground={color} />
+        <Slider label="Drum at start" value={preheat} min={350} max={450} step={5} unit="°F" locked={phase !== 'ready' ? 'Locked' : undefined} onChange={setPreheat} ground={color} />
+        <Slider label="Heat" value={heat} min={0} max={100} unit="%" locked={phase === 'done' ? 'Locked' : undefined} onChange={changeHeat} ground={color} />
       </div>
 
       <div className="mx-auto mt-4 h-32 w-full max-w-xl shrink-0 px-6" aria-live="polite">

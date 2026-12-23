@@ -181,6 +181,12 @@ export const DRILLS: Drill[] = [
         title: 'Aim for 1½ to 2½ minutes',
         body: 'That’s where most roasters in our data dropped: about 2¼ minutes after first crack.',
       },
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,
+        settings: dropSettings,
+        title: 'The clock is only a guide',
+        body: 'Roasters also listen as the pops slow, smell for sweetness, and watch the beans darken.',
+      },
     ],
     try: {
       kind: 'drop',
