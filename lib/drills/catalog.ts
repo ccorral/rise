@@ -17,6 +17,7 @@ export type Beat = {
   showDip?: boolean;
   focus?: Landmark; // for a 'landmark' drill: the point this step is about
   phase?: Phase;    // for a 'landmark' drill: the stretch of the roast to shade
+  sound?: { from: number; seconds: number }; // first-crack pops to play on this step, in seconds after crack
   band?: Window | null; // replaces the drill's band on this step, in minutes after first crack; null hides it
   title: string;
   body: string;
@@ -59,6 +60,13 @@ export type PhasesTry = {
   batch: { first: number; min: number; max: number };
 };
 
+// Listen to a roast with the numbers hidden, and press at the first pop of first crack.
+export type ListenTry = {
+  kind: 'listen';
+  window: Window; // seconds after the first pop that count as on time
+  batch: { first: number; min: number; max: number };
+};
+
 export type Drill = {
   id: string;
   concept: ConceptId;
@@ -67,7 +75,7 @@ export type Drill = {
   headline: 'crack' | 'development' | 'landmark';
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
-  try: CrackWindowTry | DropTry | PhasesTry;
+  try: CrackWindowTry | DropTry | PhasesTry | ListenTry;
 };
 
 const steady = (heat: number) => () => heat;
@@ -151,6 +159,42 @@ export const DRILLS: Drill[] = [
       },
     ],
     try: { kind: 'phases', stops: 5, batch: { first: 500, min: 400, max: 650 } },
+  },
+  {
+    id: 'hear-first-crack',
+    concept: 'reading',
+    title: 'Hear first crack',
+    summary: 'Roasters hear first crack before the probe shows it. Learn the sound, then call it by ear.',
+    headline: 'development',
+    target: () => ({ from: 0, to: 0 }),
+    beats: [
+      {
+        setup: CURVE_ROAST, dropAfter: 0.1, settings: [], band: null, sound: { from: 0, seconds: 8 },
+        title: 'It starts with a few pops',
+        body: 'Roasters often hear first crack before the probe shows it. The first pops are scattered.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 0.67, settings: [], band: null, sound: { from: 34, seconds: 8 },
+        title: 'Then it rolls',
+        body: 'Within about half a minute the pops come thick and fast.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 1.33, settings: [], band: null, sound: { from: 76, seconds: 8 },
+        title: 'Then it fades',
+        body: 'The pops thin out as most of the beans have cracked.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 1.75, settings: [], band: null, sound: { from: 100, seconds: 8 },
+        title: 'Nearly stopped: that’s City',
+        body: 'An odd pop now and then. This is where Roast levels puts City.',
+      },
+      {
+        setup: CURVE_ROAST, dropAfter: 0.1, settings: [], band: null,
+        title: 'Your turn: call it by ear',
+        body: 'The temperature and clock will be hidden. Press Crack! at the very first pop.',
+      },
+    ],
+    try: { kind: 'listen', window: { from: 0, to: 6 }, batch: { first: 500, min: 400, max: 650 } },
   },
   {
     id: 'running-late',

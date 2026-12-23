@@ -4,6 +4,8 @@ import {
   INK, Mark, MinuteTicks, TargetBand, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
   type Point,
 } from './chart';
+import { useEffect, useRef, useState } from 'react';
+import { CrackAudio } from './crackAudio';
 import { useSwipeSteps } from './useSwipeSteps';
 import { levelFor, runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
 import { CRACK_TEMP, landmarks, type Landmark, type Phase, type Run } from '@/lib/drills/sim';
@@ -38,6 +40,7 @@ function headline(drill: Drill, run: Run, value: number) {
     const t = drill.try.kind === 'crack-window' ? drill.try.target : { from: 0, to: Infinity };
     return { label: `first crack${value < t.from ? ', early' : value > t.to ? ', late' : ', on target'}`, value };
   }
+  if (drill.try.kind === 'listen') return { label: 'since first crack', value };
   if (drill.try.kind === 'drop' && drill.try.levels) {
     return { label: value < 0.2 ? 'since first crack' : `since crack: ${levelFor(value, drill.try.levels)}`, value };
   }
@@ -55,6 +58,40 @@ const headlineValue = (drill: Drill, run: Run) => {
   if (drill.headline === 'crack') return run.crack ?? 13;
   return run.points[run.points.length - 1].minute - (run.crack ?? 0);
 };
+
+// Plays a step's first-crack sound. Remounted per step, so leaving a step stops it.
+function SoundButton({ sound, batch }: { sound: { from: number; seconds: number }; batch: number }) {
+  const [playing, setPlaying] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
+  const session = useRef<{ stop: () => void } | null>(null);
+  const timer = useRef(0);
+  const stop = () => {
+    session.current?.stop();
+    session.current = null;
+    clearTimeout(timer.current);
+    setPlaying(false);
+  };
+  useEffect(() => () => { session.current?.stop(); clearTimeout(timer.current); }, []);
+  const play = () => {
+    const audio = CrackAudio.get();
+    if (!audio) return setUnsupported(true);
+    // Start the clip a beat before its first pop, so the drum is already turning.
+    session.current = audio.play({ crackAt: audio.now + 0.4 - sound.from, from: sound.from, to: sound.from + sound.seconds, batch });
+    setPlaying(true);
+    timer.current = window.setTimeout(stop, (sound.seconds + 0.6) * 1000);
+  };
+  if (unsupported) return <p className="text-lg">This browser can’t play the sound.</p>;
+  return (
+    <button
+      type="button"
+      onClick={playing ? stop : play}
+      className="min-h-12 rounded-lg border-[3px] px-4 text-lg font-semibold outline-offset-2 focus-visible:outline-3"
+      style={{ borderColor: INK }}
+    >
+      {playing ? '■ Stop' : '▶ Play the sound'}
+    </button>
+  );
+}
 
 export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn: () => void; onHome: () => void }) {
   const beats = drill.beats;
@@ -184,6 +221,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
           ))}
         </div>
       </div>
+
+      {beats.some((b) => b.sound) && (
+        <div className="mx-auto flex h-14 w-full max-w-xl items-center px-6">
+          {beats[current].sound && <SoundButton key={current} sound={beats[current].sound!} batch={beats[current].setup.batch} />}
+        </div>
+      )}
 
       <p className="sr-only" aria-live="polite">{beats[current].title}. {beats[current].body}</p>
 

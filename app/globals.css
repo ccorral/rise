@@ -40,3 +40,13 @@ body {
 .drill-control:disabled::-webkit-slider-thumb { border-color: rgb(35 28 16 / 0.45); }
 .drill-control:disabled::-moz-range-thumb { border-color: rgb(35 28 16 / 0.45); }
 .drill-control:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 999px; }
+
+/* Hear first crack: an on-screen "pop" for people who can't use sound. */
+@keyframes pop-flash {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+}
+.pop-flash { animation: pop-flash 350ms ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-flash { animation: none; }
+}

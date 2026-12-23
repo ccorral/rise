@@ -7,7 +7,7 @@ import { useProgress, type DrillProgress } from '@/lib/drills/progress';
 
 // Each drill's band takes the bean color from its moment in the roast, so the page
 // browns as you go down, the way the beans do.
-const BAND_TEMPS = [306, 318, 330, 341, 352]; // beanColor tops out at 352°F
+const BAND_TEMPS = [302, 310, 320, 331, 341, 352]; // beanColor tops out at 352°F
 const bandColor = (i: number) => beanColor(BAND_TEMPS[i] ?? BAND_TEMPS[BAND_TEMPS.length - 1]);
 
 // Concept groups, each with the course position of its first drill (for the band colors).

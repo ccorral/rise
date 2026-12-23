@@ -4,6 +4,7 @@
 
 import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, type CrackWindowTry } from '../lib/drills/catalog';
 import { DRY_END_TEMP, landmarks, preheatFor, simulate } from '../lib/drills/sim';
+import { LAST_POP_SECOND, PEAK_SECOND, popRate, popTimes } from '../lib/drills/crack';
 
 let failures = 0;
 const check = (ok: boolean, what: string) => {
@@ -107,6 +108,28 @@ for (const drill of DRILLS) {
       check(room >= 1, `roast-curve ${batch} g: every phase has room for a pause (${clock(room)} at least)`);
     }
   }
+}
+
+{
+  // Hear first crack: the pops tell the same story as the lesson and agree with Roast levels.
+  const seconds = Array.from({ length: LAST_POP_SECOND + 1 }, (_, s) => s);
+  const peak = seconds.reduce((best, s) => (popRate(s) > popRate(best) ? s : best), 0);
+  check(peak >= 30 && peak <= 50, `hear-first-crack: the pops peak about half a minute in (${peak} s)`);
+  check(popRate(5) < popRate(PEAK_SECOND) / 4, `hear-first-crack: it starts with scattered pops (${popRate(5).toFixed(1)}/s at 5 s)`);
+  const city = ROAST_LEVELS[0].development.from * 60;
+  check(popRate(city) < popRate(PEAK_SECOND) / 8, `hear-first-crack: nearly stopped by City at ${clock(city / 60)} (${popRate(city).toFixed(2)}/s)`);
+  check(popRate(LAST_POP_SECOND + 1) === 0, 'hear-first-crack: first crack ends');
+  check(popRate(30, 650) > popRate(30, 400), 'hear-first-crack: a bigger batch pops more');
+  let seed = 1;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const times = popTimes(0, LAST_POP_SECOND, 500, random);
+  check(times[0] === 0, 'hear-first-crack: the first pop is the moment first crack starts');
+  const first10 = times.filter((s) => s < 10).length, peak10 = times.filter((s) => s >= 35 && s < 45).length;
+  check(first10 >= 2 && first10 < peak10, `hear-first-crack: a few pops at first (${first10} in 10 s), many at the peak (${peak10} in 10 s)`);
+  // The lesson plays each stage where it says it is.
+  const beats = drillById('hear-first-crack')!.beats;
+  check(beats[1].sound!.from + beats[1].sound!.seconds / 2 >= 30 && beats[1].sound!.from <= 45, 'hear-first-crack: "Then it rolls" plays the peak');
+  check(beats[3].sound!.from >= city, '"Nearly stopped: that’s City" plays from City on');
 }
 
 {
