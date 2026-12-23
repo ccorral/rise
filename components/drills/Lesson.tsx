@@ -5,7 +5,7 @@ import {
   type Point,
 } from './chart';
 import { useSwipeSteps } from './useSwipeSteps';
-import { runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
+import { levelFor, runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
 import { CRACK_TEMP, type Run } from '@/lib/drills/sim';
 
 const GROUND = beanColor(326);
@@ -38,6 +38,9 @@ function headline(drill: Drill, run: Run, value: number) {
     const t = drill.try.kind === 'crack-window' ? drill.try.target : { from: 0, to: Infinity };
     return { label: `first crack${value < t.from ? ', early' : value > t.to ? ', late' : ', on target'}`, value };
   }
+  if (drill.try.kind === 'drop' && drill.try.levels) {
+    return { label: value < 0.2 ? 'since first crack' : `since crack: ${levelFor(value, drill.try.levels)}`, value };
+  }
   const window = drill.try.kind === 'drop' ? drill.try.development : { from: 0, to: Infinity };
   const label = value < 0.2 ? 'since first crack' : value < window.from ? 'since crack, too short' : value > window.to ? 'since crack, too long' : 'since crack, on target';
   return { label, value };
@@ -69,7 +72,13 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
     return typeof s === 'function' ? s(runs.main[i]) : s;
   };
   const settings = blendSettings(settingsOf(from), settingsOf(to), k);
-  const target = drill.target(runs.main[0]);
+  // A step can bring its own band (minutes after first crack), or hide it; the nearest step decides.
+  const nearest = beats[Math.round(story)];
+  const target = nearest.band === undefined
+    ? drill.target(runs.main[0])
+    : nearest.band && { from: (runs.main[0].crack ?? 9) + nearest.band.from, to: (runs.main[0].crack ?? 9) + nearest.band.to };
+  const levels = drill.try.kind === 'drop' ? drill.try.levels : undefined;
+  const bandLabel = levels && nearest.band ? levelFor((nearest.band.from + nearest.band.to) / 2, levels) : undefined;
   const { x, y } = roastScale(width, height);
   const nearness = (i: number) => clamp(1 - Math.abs(story - i) * 1.6, 0, 1);
   const crackMinute = lerp(runs.main[from].crack ?? 13, runs.main[to].crack ?? 13, k);
@@ -88,7 +97,7 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
 
         <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
           <svg width={width} height={height} className="absolute inset-0" aria-hidden="true">
-            <TargetBand from={target.from} to={target.to} x={x} height={height} />
+            {target && <TargetBand from={target.from} to={target.to} x={x} height={height} label={bandLabel} />}
             <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
             {beats.map((beat, i) => {
               const ghost = runs.compare[i];

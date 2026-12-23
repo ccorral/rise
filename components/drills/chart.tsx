@@ -84,11 +84,11 @@ export function roastScale(width: number, height: number) {
 }
 
 // The first-crack window to aim for, as a soft band with its label.
-export function TargetBand({ from, to, x, height }: { from: number; to: number; x: (m: number) => number; height: number }) {
+export function TargetBand({ from, to, x, height, label = 'target' }: { from: number; to: number; x: (m: number) => number; height: number; label?: string }) {
   return (
     <g>
       <rect x={x(from)} y={8} width={x(to) - x(from)} height={height - 16} fill={INK} opacity={0.08} rx={6} />
-      <text x={(x(from) + x(to)) / 2} y={28} textAnchor="middle" fontSize={14} fill={INK}>target</text>
+      <text x={(x(from) + x(to)) / 2} y={28} textAnchor="middle" fontSize={14} fill={INK}>{label}</text>
     </g>
   );
 }

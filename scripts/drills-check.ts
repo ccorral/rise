@@ -2,7 +2,7 @@
 // words match its simulated roasts, and every Try can be won without being trivial.
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
-import { DRILLS, drillById, drillsByConcept, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, type CrackWindowTry } from '../lib/drills/catalog';
+import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, type CrackWindowTry } from '../lib/drills/catalog';
 import { preheatFor, simulate } from '../lib/drills/sim';
 
 let failures = 0;
@@ -60,15 +60,29 @@ for (const drill of DRILLS) {
   }
 }
 
-// The drop Try's roast cracks near 9:00 for every batch.
-{
-  const t = drillById('when-to-drop')!.try;
-  if (t.kind === 'drop') {
-    for (const batch of [t.batch.min, t.batch.max]) {
-      const crack = simulate({ batch, preheat: preheatFor(batch, 0.75, 9), heat: () => 0.75 }).crack;
-      check(inWindow(crack), `when-to-drop ${batch} g: roast cracks near 9:00 (${clock(crack)})`);
-    }
+// Every drop Try's roast cracks near 9:00 for every batch.
+for (const drill of DRILLS) {
+  const t = drill.try;
+  if (t.kind !== 'drop') continue;
+  for (const batch of [t.batch.min, t.batch.max]) {
+    const crack = simulate({ batch, preheat: preheatFor(batch, 0.75, 9), heat: () => 0.75 }).crack;
+    check(inWindow(crack), `${drill.id} ${batch} g: roast cracks near 9:00 (${clock(crack)})`);
   }
+}
+
+{
+  // Roast levels split the When to drop window, so the two drills never disagree, and they stay
+  // inside the calibration logs (development 1:00 to 3:24; none reached second crack).
+  const first = ROAST_LEVELS[0].development, last = ROAST_LEVELS[ROAST_LEVELS.length - 1].development;
+  check(first.from === DEVELOPMENT_TARGET.from && last.to === DEVELOPMENT_TARGET.to, 'roast levels exactly cover the When to drop window');
+  check(ROAST_LEVELS.every((l, i) => i === 0 || l.development.from === ROAST_LEVELS[i - 1].development.to), 'roast levels follow on with no gaps');
+  check(first.from >= 1 && last.to <= 3.4, 'roast levels stay inside the calibration logs');
+  const drill = drillById('roast-levels')!;
+  const { main } = runsFor(drill);
+  const dev = main.map((r) => r.points[r.points.length - 1].minute - (r.crack ?? 0));
+  check(levelFor(dev[1], ROAST_LEVELS) === 'City', `roast-levels step 2 drops at City (${clock(dev[1])})`);
+  check(levelFor(dev[2], ROAST_LEVELS) === 'City+', `roast-levels step 3 drops at City+ (${clock(dev[2])})`);
+  check(main.every((r) => inWindow(r.crack)), 'roast-levels: the lesson roast cracks on target');
 }
 
 {

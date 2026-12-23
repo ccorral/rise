@@ -15,6 +15,7 @@ export type Beat = {
   settings: Setting[] | ((run: Run) => Setting[]); // a function reads them off the simulated roast
   compare?: { setup: Setup; dropAfter?: number; label: string; mainLabel: string };
   showDip?: boolean;
+  band?: Window | null; // replaces the drill's band on this step, in minutes after first crack; null hides it
   title: string;
   body: string;
 };
@@ -30,7 +31,13 @@ export type DropTry = {
   kind: 'drop';
   development: Window; // minutes after first crack
   batch: { first: number; min: number; max: number };
+  levels?: RoastLevel[]; // when set, each try asks for one of these instead of the development window
 };
+
+// Roast levels, by how long after first crack the roast is dropped. They split the
+// When to drop window in two. The calibration logs stop short of second crack, so
+// Full City and darker are taught in words only, never simulated.
+export type RoastLevel = { name: string; development: Window };
 
 // What a drill teaches. The home screen groups drills under these, in this order.
 export type Concept = { id: string; title: string; summary: string };
@@ -66,6 +73,18 @@ const dropSettings = (run: Run): Setting[] => {
 };
 export const CRACK_TARGET: Window = { from: 8.5, to: 9.5 };
 export const DEVELOPMENT_TARGET: Window = { from: 1.5, to: 2.5 };
+export const ROAST_LEVELS: RoastLevel[] = [
+  { name: 'City', development: { from: 1.5, to: 2 } },
+  { name: 'City+', development: { from: 2, to: 2.5 } },
+];
+
+// The level a roast dropped this long after first crack reached, in words.
+export function levelFor(development: number, levels: RoastLevel[]): string {
+  const hit = levels.find((l) => development >= l.development.from && development <= l.development.to);
+  if (hit) return hit.name;
+  if (development < levels[0].development.from) return `lighter than ${levels[0].name}`;
+  return `past ${levels[levels.length - 1].name}`;
+}
 
 export const DRILLS: Drill[] = [
   {
@@ -186,8 +205,8 @@ export const DRILLS: Drill[] = [
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 3.5,
         settings: dropSettings,
-        title: 'Wait too long and it turns flat',
-        body: 'Keep going and the sweetness fades. The coffee tastes roasty and dull.',
+        title: 'Wait too long and it goes darker',
+        body: 'Keep going and the bright, fruity flavors fade into roasty ones. For this roast, that’s too far.',
       },
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,
@@ -206,6 +225,52 @@ export const DRILLS: Drill[] = [
       kind: 'drop',
       development: DEVELOPMENT_TARGET,
       batch: { first: 500, min: 400, max: 650 },
+    },
+  },
+  {
+    id: 'roast-levels',
+    concept: 'finishing',
+    title: 'Roast levels',
+    summary: 'City, City+, Full City: the same beans, stopped at different points.',
+    headline: 'development',
+    target: (first) => ({ from: (first.crack ?? 9) + ROAST_LEVELS[0].development.from, to: (first.crack ?? 9) + ROAST_LEVELS[ROAST_LEVELS.length - 1].development.to }),
+    beats: [
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 0.1,
+        settings: dropSettings, band: null,
+        title: 'The level is where you stop',
+        body: 'The same beans can end light or dark. Roasters name the levels by how far past first crack they go.',
+      },
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 1.75,
+        settings: dropSettings, band: ROAST_LEVELS[0].development,
+        title: 'City: as first crack winds down',
+        body: 'About 1½ to 2 minutes after it starts. Bright, with the bean’s origin up front.',
+      },
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.25,
+        settings: dropSettings, band: ROAST_LEVELS[1].development,
+        title: 'City+: a little past it',
+        body: 'About 2 to 2½ minutes after. Sweeter and rounder, still bright.',
+      },
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.25,
+        settings: dropSettings, band: null,
+        title: 'Darker is a style',
+        body: 'Full City stops just before second crack. Darker roasts go into it, trading brightness for body and chocolate.',
+      },
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.25,
+        settings: dropSettings, band: null,
+        title: 'You’ll practice City and City+',
+        body: 'Our roast data stops before second crack, so darker levels stay off the chart.',
+      },
+    ],
+    try: {
+      kind: 'drop',
+      development: DEVELOPMENT_TARGET,
+      batch: { first: 500, min: 400, max: 650 },
+      levels: ROAST_LEVELS,
     },
   },
 ];

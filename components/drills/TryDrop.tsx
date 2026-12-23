@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bean, INK, Mark, MinuteTicks, TargetBand, beanColor, clock, pointsPath, roastScale, useChartSize } from './chart';
 import { NavButton } from './Slider';
-import type { Drill, DropTry } from '@/lib/drills/catalog';
+import { levelFor, type Drill, type DropTry, type RoastLevel, type Window } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
 import { CRACK_TEMP, advance, charge, isCrack, preheatFor, type RoastPoint } from '@/lib/drills/sim';
 
@@ -19,10 +19,20 @@ const seconds = (minutes: number) => {
   return s < 60 ? `${s} s` : clock(Math.abs(minutes));
 };
 
+// For a drill with roast levels: did the drop land on the level asked for?
+function levelVerdict(development: number, level: RoastLevel, levels: RoastLevel[], droppedForYou: boolean) {
+  const { from, to } = level.development;
+  if (droppedForYou) return { title: 'Way too long', body: `The roast ran ${clock(development)} past first crack, so it was dropped for you. ${level.name} is ${clock(from)} to ${clock(to)} after first crack.` };
+  const reached = levelFor(development, levels);
+  if (reached === level.name) return { title: `${level.name}, right on`, body: `You dropped ${clock(development)} after first crack, inside ${level.name}.` };
+  if (development < from) return { title: 'Too soon', body: `You dropped ${clock(development)} after first crack: that’s ${reached}. ${level.name} starts at ${clock(from)}.` };
+  return { title: 'Too long', body: `You dropped ${clock(development)} after first crack: that’s ${reached}. ${level.name} ends at ${clock(to)}.` };
+}
+
 function verdict(development: number, t: DropTry, droppedForYou: boolean) {
   if (droppedForYou) return { title: 'Way too long', body: `The roast ran ${clock(development)} past first crack, so it was dropped for you. Aim for ${clock(t.development.from)} to ${clock(t.development.to)}.` };
   if (development < t.development.from) return { title: 'Too soon', body: `You dropped ${clock(development)} after first crack, ${seconds(t.development.from - development)} early. The coffee would taste grassy and sour.` };
-  if (development > t.development.to) return { title: 'Too long', body: `You dropped ${clock(development)} after first crack, ${seconds(development - t.development.to)} late. The sweetness would start to fade.` };
+  if (development > t.development.to) return { title: 'Too long', body: `You dropped ${clock(development)} after first crack, ${seconds(development - t.development.to)} late. The bright flavors would start to fade.` };
   return { title: 'Nicely developed', body: `You dropped ${clock(development)} after first crack, inside the window.` };
 }
 
@@ -31,6 +41,9 @@ type Phase = 'ready' | 'running' | 'done';
 export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: DropTry }; onLesson: () => void; onHome: () => void }) {
   const t = drill.try;
   const [batch, setBatch] = useState(t.batch.first);
+  const [levelIndex, setLevelIndex] = useState(0);
+  const level = t.levels?.[levelIndex];
+  const aim: Window = level?.development ?? t.development;
   const [phase, setPhase] = useState<Phase>('ready');
   const [points, setPoints] = useState<RoastPoint[]>([]);
   const [crack, setCrack] = useState<number | null>(null);
@@ -69,7 +82,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
       const forYou = crackAt !== null && minute >= crackAt + GIVE_UP_AFTER;
       if (crackAt !== null && (dropRef.current || forYou)) {
         const development = minute - crackAt;
-        const offBy = Math.max(0, t.development.from - development, development - t.development.to) * 60;
+        const offBy = Math.max(0, aim.from - development, development - aim.to) * 60;
         recordTry(drill.id, offBy);
         setResult({ development, forYou });
         setPhase('done');
@@ -78,7 +91,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
       }
     };
     frameRef.current = requestAnimationFrame(tick);
-  }, [batch, drill.id, t]);
+  }, [batch, drill.id, aim]);
 
   const reset = (nextBatch: number, keepPrevious: boolean) => {
     cancelAnimationFrame(frameRef.current);
@@ -96,12 +109,18 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
   const sinceCrack = crack !== null && now ? now.minute - crack : null;
 
   let title = 'Your turn';
-  let body = `This ${batch} g batch roasts on its own. Your job is the end: press Drop when it’s been roasting long enough after first crack.`;
+  let body = level
+    ? `Pick a level, then press Drop when this ${batch} g batch reaches it.`
+    : `This ${batch} g batch roasts on its own. Your job is the end: press Drop when it’s been roasting long enough after first crack.`;
   if (phase === 'running') {
     title = sinceCrack === null ? 'Waiting for first crack' : `${clock(sinceCrack)} since first crack`;
-    body = sinceCrack === null ? 'Fast-forwarding to the part that matters.' : 'Press Drop when you think it’s ready.';
+    body = sinceCrack === null ? 'Fast-forwarding to the part that matters.' : level ? `Press Drop at ${level.name}.` : 'Press Drop when you think it’s ready.';
   }
-  if (phase === 'done' && result) ({ title, body } = verdict(result.development, t, result.forYou));
+  if (phase === 'done' && result) {
+    ({ title, body } = level && t.levels
+      ? levelVerdict(result.development, level, t.levels, result.forYou)
+      : verdict(result.development, t, result.forYou));
+  }
 
   return (
     <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden" style={{ backgroundColor: color, color: INK }}>
@@ -116,7 +135,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
 
       <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
         <svg width={width} height={height} className="absolute inset-0" aria-hidden="true">
-          {crack !== null && <TargetBand from={crack + t.development.from} to={crack + t.development.to} x={x} height={height} />}
+          {crack !== null && <TargetBand from={crack + aim.from} to={crack + aim.to} x={x} height={height} label={level?.name} />}
           <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
           {previous && <path d={pointsPath(previous, x, y)} fill="none" stroke={INK} strokeOpacity={0.3} strokeWidth={5} strokeLinecap="round" />}
           {points.length > 1 && <path d={pointsPath(points, x, y)} fill="none" stroke={INK} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />}
@@ -124,6 +143,28 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
           {now && phase !== 'ready' && <Bean x={x(now.minute)} y={y(now.temp)} color={color} />}
         </svg>
       </div>
+
+      {t.levels && (
+        <fieldset className="mx-auto mt-3 flex w-full max-w-xl items-center gap-4 px-6 text-lg">
+          <legend className="sr-only">Roast level to aim for</legend>
+          <span className="w-28 font-semibold leading-tight" aria-hidden="true">Aim for</span>
+          <span className="flex flex-1 gap-2">
+            {t.levels.map((l, i) => (
+              <button
+                key={l.name}
+                type="button"
+                aria-pressed={i === levelIndex}
+                disabled={phase === 'running'}
+                onClick={() => { setLevelIndex(i); if (phase === 'done') reset(batch, false); }}
+                className="min-h-12 flex-1 rounded-lg border-[3px] font-semibold outline-offset-2 focus-visible:outline-3 disabled:opacity-60"
+                style={i === levelIndex ? { backgroundColor: INK, color, borderColor: INK } : { borderColor: INK }}
+              >
+                {l.name}
+              </button>
+            ))}
+          </span>
+        </fieldset>
+      )}
 
       <div className="mx-auto mt-4 h-32 w-full max-w-xl shrink-0 px-6" aria-live="polite">
         <h2 className="text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-tight tabular-nums">{title}</h2>
