@@ -3,7 +3,7 @@
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
 import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, type CrackWindowTry } from '../lib/drills/catalog';
-import { DRY_END_TEMP, landmarks, preheatFor, simulate } from '../lib/drills/sim';
+import { DRY_END_TEMP, landmarks, preheatFor, rateOfRise, simulate } from '../lib/drills/sim';
 import { LAST_POP_SECOND, PEAK_SECOND, popRate, popTimes } from '../lib/drills/crack';
 
 let failures = 0;
@@ -48,17 +48,50 @@ crackLesson('racing-ahead', ['on', 'early', 'early', 'on'], [null, 'on', 'on', '
 }
 
 // Every crack-window Try: the default settings miss, a drum setting inside the slider hits.
+// With a rate-of-rise goal, "hits" also means arriving at first crack fast enough.
 for (const drill of DRILLS) {
   if (drill.try.kind !== 'crack-window') continue;
   const t: CrackWindowTry = drill.try;
+  const heat = t.referenceHeat ?? 0.75;
+  const passes = (run: ReturnType<typeof simulate>) =>
+    inWindow(run.crack, t.target) && (t.rorTarget === undefined || (run.crack !== null && rateOfRise(run.points, run.crack) >= t.rorTarget));
+  const describe = (run: ReturnType<typeof simulate>) =>
+    `${clock(run.crack)}${t.rorTarget !== undefined && run.crack !== null ? `, ${rateOfRise(run.points, run.crack).toFixed(1)}°F/min` : ''}`;
   for (const batch of [t.batch.min, t.batch.first, t.batch.max]) {
-    const asIs = simulate({ batch, preheat: 390, heat: () => 0.75 }).crack;
-    check(!inWindow(asIs, t.target), `${drill.id} ${batch} g: default settings miss the target (${clock(asIs)})`);
-    const drum = preheatFor(batch, 0.75, (t.target.from + t.target.to) / 2);
-    check(drum >= 350 && drum <= 450, `${drill.id} ${batch} g: the drum slider can reach on-pace (${Math.round(drum)}°F)`);
-    const fixed = simulate({ batch, preheat: Math.round(drum / 5) * 5, heat: () => 0.75 }).crack;
-    check(inWindow(fixed, t.target), `${drill.id} ${batch} g: nearest slider step hits the target (${clock(fixed)})`);
+    const asIs = simulate({ batch, preheat: 390, heat: () => 0.75 });
+    check(!passes(asIs), `${drill.id} ${batch} g: default settings miss the target (${describe(asIs)})`);
+    const drum = preheatFor(batch, heat, (t.target.from + t.target.to) / 2);
+    check(drum >= 350 && drum <= 450, `${drill.id} ${batch} g: the drum slider can reach on-pace (${Math.round(drum)}°F at ${Math.round(heat * 100)}% heat)`);
+    const fixed = simulate({ batch, preheat: Math.round(drum / 5) * 5, heat: () => heat });
+    check(passes(fixed), `${drill.id} ${batch} g: nearest slider step hits the target (${describe(fixed)})`);
   }
+}
+
+{
+  // The rate of rise lesson quotes the logs (55 roasts, rate over 30 s): a peak of about 45°F/min
+  // around 1:35, then about 20 when drying ends, 10 at first crack and 5 at the drop.
+  const drill = drillById('rate-of-rise')!;
+  const { main, compare } = runsFor(drill);
+  const run = main[0], m = landmarks(run);
+  const r = (minute: number) => rateOfRise(run.points, minute);
+  // At the turning point the reading stops falling: over a short window centred on it, the rate is
+  // about zero. (A trailing 30 s window still reads the fall after charge there, so it isn't used.)
+  const instant = rateOfRise(run.points, m.turning.minute + 2.5 / 60, 5 / 60);
+  check(Math.abs(instant) < 3, `rate-of-rise: "starts from zero at the turning point" (${instant.toFixed(1)} over 5 s)`);
+  check(r(m.rorPeak.minute) >= 40 && r(m.rorPeak.minute) <= 52, `rate-of-rise: peaks "about 45" (${r(m.rorPeak.minute).toFixed(1)} at ${clock(m.rorPeak.minute)})`);
+  check(m.rorPeak.minute >= 1.3 && m.rorPeak.minute <= 2.1, `rate-of-rise: peaks "soon after" the turning point (${clock(m.rorPeak.minute)})`);
+  check(r(m.dryEnd.minute) >= 15 && r(m.dryEnd.minute) <= 20, `rate-of-rise: "about 15 to 20 when drying ends" (${r(m.dryEnd.minute).toFixed(1)})`);
+  check(r(m.crack.minute) >= 8 && r(m.crack.minute) <= 13.4, `rate-of-rise: "about 10 at first crack" (${r(m.crack.minute).toFixed(1)})`);
+  check(r(m.drop.minute) >= 2.4 && r(m.drop.minute) <= 9.4, `rate-of-rise: "about 5 at the drop" (${r(m.drop.minute).toFixed(1)})`);
+  let falls = true;
+  for (let t = m.rorPeak.minute + 0.5; t < m.drop.minute; t += 1 / 12) if (r(t) > r(t - 0.5) + 0.2) falls = false;
+  check(falls, 'rate-of-rise: the lesson roast falls steadily after its peak');
+  // "Both crack near 9:00": the hot-drum roast limps in, the cooler-drum roast keeps its momentum.
+  const i = drill.beats.findIndex((b) => b.compare);
+  const hot = compare[i]!, cool = main[i];
+  check(inWindow(hot.crack) && inWindow(cool.crack), `rate-of-rise: both comparison roasts crack near 9:00 (${clock(hot.crack)}, ${clock(cool.crack)})`);
+  const hotRor = rateOfRise(hot.points, hot.crack!), coolRor = rateOfRise(cool.points, cool.crack!);
+  check(coolRor >= 8 && hotRor < 8, `rate-of-rise: cooler drum arrives with momentum (${coolRor.toFixed(1)} vs ${hotRor.toFixed(1)}°F/min)`);
 }
 
 // Every drop Try's roast cracks near 9:00 for every batch.

@@ -1,14 +1,14 @@
 'use client';
 
 import {
-  INK, Mark, MinuteTicks, TargetBand, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
+  INK, Mark, MinuteTicks, RorCurve, TargetBand, rorScale, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
   type Point,
 } from './chart';
 import { useEffect, useRef, useState } from 'react';
 import { CrackAudio } from './crackAudio';
 import { useSwipeSteps } from './useSwipeSteps';
 import { levelFor, runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
-import { CRACK_TEMP, landmarks, type Landmark, type Phase, type Run } from '@/lib/drills/sim';
+import { CRACK_TEMP, landmarks, rateOfRise, rorCurve, type Landmark, type Phase, type Run } from '@/lib/drills/sim';
 
 const GROUND = beanColor(326);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -22,6 +22,14 @@ function morph(a: Run, b: Run, k: number): Point[] {
     out.push({ minute: lerp(pa.minute, pb.minute, k), temp: lerp(pa.temp, pb.temp, k) });
   }
   return out;
+}
+
+function morphPoints(a: Point[], b: Point[], k: number): Point[] {
+  const n = Math.max(a.length, b.length);
+  return Array.from({ length: n }, (_, i) => {
+    const pa = a[Math.min(i, a.length - 1)], pb = b[Math.min(i, b.length - 1)];
+    return { minute: lerp(pa.minute, pb.minute, k), temp: lerp(pa.temp, pb.temp, k) };
+  });
 }
 
 function blendSettings(a: Setting[], b: Setting[], k: number): Setting[] {
@@ -50,7 +58,7 @@ function headline(drill: Drill, run: Run, value: number) {
 }
 
 const LANDMARK_NAMES: Record<Landmark, string> = {
-  charge: 'charge', turning: 'turning point', dryEnd: 'drying ends', crack: 'first crack', drop: 'drop',
+  charge: 'charge', turning: 'turning point', rorPeak: 'at its peak', dryEnd: 'drying ends', crack: 'first crack', drop: 'drop',
 };
 const PHASE_NAMES: Record<Phase, string> = { drying: 'drying', browning: 'browning', development: 'development' };
 
@@ -127,8 +135,15 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
 
   // A 'landmark' drill: the headline and a marker glide from one step's landmark to the next.
   const isLandmark = drill.headline === 'landmark';
+  const isRor = drill.headline === 'ror';
   const focusPoint = (i: number) => landmarks(runs.main[i])[beats[i].focus ?? 'drop'];
-  const focus = isLandmark ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
+  const focus = isLandmark || isRor ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
+  // A 'ror' drill: the rate of rise at the focus, and its curve, glide between steps too.
+  const rorAt = (i: number) => Math.max(0, rateOfRise(runs.main[i].points, focusPoint(i).minute));
+  const rorValue = isRor ? lerp(rorAt(from), rorAt(to), k) : 0;
+  const rorOf = (run: Run) => rorCurve(run.points, run.turning.minute, run.points[run.points.length - 1].minute);
+  const rorLine = isRor ? morphPoints(rorOf(runs.main[from]), rorOf(runs.main[to]), k) : [];
+  const ror = rorScale(height);
   const marks = isLandmark ? landmarks(runs.main[0]) : null;
   const phaseSpan = (p: Phase) => marks && (p === 'drying' ? [marks.charge, marks.dryEnd] : p === 'browning' ? [marks.dryEnd, marks.crack] : [marks.crack, marks.drop]);
   const shaded = isLandmark && nearest.phase ? phaseSpan(nearest.phase) : null;
@@ -139,7 +154,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
       <div className="flex w-full flex-1 cursor-grab touch-pan-y select-none flex-col active:cursor-grabbing" {...handlers}>
         <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
           <div>
-            {focus ? (
+            {isRor ? (
+              <>
+                <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(rorValue)}<span className="text-3xl">°F/min</span></div>
+                <div className="mt-2 text-lg">rate of rise, {LANDMARK_NAMES[nearest.focus ?? 'drop']}</div>
+              </>
+            ) : focus ? (
               <>
                 <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(focus.temp)}°F</div>
                 <div className="mt-2 text-lg">{LANDMARK_NAMES[nearest.focus ?? 'drop']}, {clock(focus.minute)}</div>
@@ -188,7 +208,21 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
                 )}
               </g>
             ))}
-            {focus
+            {isRor && beats.map((beat, i) => {
+              const ghost = runs.compare[i];
+              const o = nearness(i);
+              return ghost && beat.compare && o > 0 ? <RorCurve key={`ror-ghost-${i}`} points={rorOf(ghost)} x={x} height={height} label="" opacity={o * 0.35} /> : null;
+            })}
+            {isRor && <RorCurve points={rorLine} x={x} height={height} />}
+            {isRor && focus
+              ? (
+                <g>
+                  <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={ror(rorValue)} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+                  <circle cx={x(focus.minute)} cy={y(focus.temp)} r={6} fill={GROUND} stroke={INK} strokeWidth={3} />
+                  <circle cx={x(focus.minute)} cy={ror(rorValue)} r={9} fill={INK} />
+                </g>
+              )
+              : focus
               ? <circle cx={x(focus.minute)} cy={y(focus.temp)} r={9} fill={INK} />
               : drill.headline === 'crack'
               ? <circle cx={x(crackMinute)} cy={y(CRACK_TEMP)} r={9} fill={INK} />

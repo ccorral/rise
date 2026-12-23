@@ -101,3 +101,25 @@ export function MinuteTicks({ x, height, minutes }: { x: (m: number) => number; 
     </g>
   );
 }
+
+// Rate of rise, drawn in the lower half of a roast chart on its own scale (0 to 50°F/min).
+export const ROR_MAX = 50;
+export function rorScale(height: number) {
+  return (v: number) => height - 30 - (clamp(v, 0, ROR_MAX) / ROR_MAX) * (height * 0.5);
+}
+
+export function RorCurve({ points, x, height, label = 'rate of rise', opacity = 1 }: {
+  points: Point[]; x: (m: number) => number; height: number; label?: string; opacity?: number;
+}) {
+  if (points.length < 2) return null;
+  const y = rorScale(height);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.minute).toFixed(1)},${y(p.temp).toFixed(1)}`).join(' ');
+  const top = points.reduce((a, b) => (b.temp > a.temp ? b : a), points[0]);
+  return (
+    <g opacity={opacity}>
+      <line x1={x(0)} x2={x(13)} y1={y(0)} y2={y(0)} stroke={INK} strokeOpacity={0.15} strokeWidth={1.5} />
+      <path d={d} fill="none" stroke={INK} strokeWidth={3} strokeDasharray="10 5" strokeLinecap="round" strokeLinejoin="round" />
+      <text x={x(top.minute) + 12} y={y(top.temp) + 4} fontSize={14} fill={INK}>{label}</text>
+    </g>
+  );
+}

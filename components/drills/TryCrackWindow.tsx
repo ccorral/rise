@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bean, INK, Mark, MinuteTicks, TargetBand, beanColor, clock, pointsPath, roastScale, useChartSize } from './chart';
+import { Bean, INK, Mark, MinuteTicks, RorCurve, TargetBand, beanColor, clock, pointsPath, roastScale, rorScale, useChartSize } from './chart';
 import { NavButton, Slider } from './Slider';
 import type { CrackWindowTry, Drill } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
-import { CRACK_TEMP, advance, charge, isCrack, paceVersus, preheatFor, simulate, type RoastPoint } from '@/lib/drills/sim';
+import { CRACK_TEMP, advance, charge, isCrack, paceVersus, preheatFor, rateOfRise, rorCurve, simulate, type RoastPoint } from '@/lib/drills/sim';
 
 const MS_PER_ROAST_MINUTE = 4000;
 const LAST_MINUTE = 13;
@@ -23,16 +23,25 @@ function paceText(pace: number | null) {
   return rounded < 0 ? `${seconds(rounded)} behind` : `${seconds(rounded)} ahead`;
 }
 
-function verdict(crack: number | null, t: CrackWindowTry) {
+function verdict(crack: number | null, t: CrackWindowTry, rorAtCrack: number | null) {
   if (crack === null) return { title: 'It never reached first crack', body: 'The beans ran out of heat. Start the drum hotter, or turn the heat up early.' };
   if (crack < t.target.from) return { title: 'Too fast', body: `First crack at ${clock(crack)}, ${seconds(t.target.from - crack)} before the target. Try a cooler drum or a little less heat.` };
   if (crack > t.target.to) return { title: 'Too slow', body: `First crack at ${clock(crack)}, ${seconds(crack - t.target.to)} after the target. Start hotter, or add heat sooner.` };
+  if (t.rorTarget !== undefined && rorAtCrack !== null) {
+    if (rorAtCrack < t.rorTarget) return { title: 'Running out of steam', body: `First crack on time at ${clock(crack)}, but the rate was down to ${rorAtCrack.toFixed(1)}°F a minute. Start the drum cooler and use more heat.` };
+    return { title: 'On time, with momentum', body: `First crack at ${clock(crack)}, still rising ${rorAtCrack.toFixed(1)}°F a minute.` };
+  }
   return { title: 'Right on time', body: `First crack at ${clock(crack)}, inside the target.` };
 }
 
-// Seconds outside the target, for progress: 0 when on target.
-const offBy = (crack: number | null, t: CrackWindowTry) =>
-  crack === null ? Infinity : Math.max(0, t.target.from - crack, crack - t.target.to) * 60;
+// Seconds outside the target, for progress: 0 when on target. A rate of rise short of its
+// target counts too, at 15 "seconds" per °F/min, so a near miss reads as close.
+const offBy = (crack: number | null, t: CrackWindowTry, rorAtCrack: number | null) => {
+  if (crack === null) return Infinity;
+  const late = Math.max(0, t.target.from - crack, crack - t.target.to) * 60;
+  const slow = t.rorTarget !== undefined && rorAtCrack !== null ? Math.max(0, t.rorTarget - rorAtCrack) * 15 : 0;
+  return late + slow;
+};
 
 type Phase = 'ready' | 'running' | 'done';
 
@@ -45,6 +54,7 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
   const [points, setPoints] = useState<RoastPoint[]>([]);
   const [crack, setCrack] = useState<number | null>(null);
   const [previous, setPrevious] = useState<RoastPoint[] | null>(null);
+  const [rorAtCrack, setRorAtCrack] = useState<number | null>(null);
   const heatRef = useRef(heat);
   const frameRef = useRef(0);
   const [chartRef, { width, height }] = useChartSize();
@@ -53,9 +63,10 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
   // still have something to compare with; it's drawn only up to crack.
   const onPace = useMemo(() => {
     const middle = (t.target.from + t.target.to) / 2;
-    const path = simulate({ batch, preheat: preheatFor(batch, 0.75, middle), heat: () => 0.75 }, 3);
+    const ref = t.referenceHeat ?? 0.75;
+    const path = simulate({ batch, preheat: preheatFor(batch, ref, middle), heat: () => ref }, 3);
     return { all: path.points, drawn: path.points.filter((p) => p.minute <= (path.crack ?? Infinity)) };
-  }, [batch, t.target]);
+  }, [batch, t.target, t.referenceHeat]);
 
   useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
@@ -68,6 +79,8 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
     let last = performance.now();
     setPoints(trail);
     setCrack(null);
+    setRorAtCrack(null);
+    let crackRor: number | null = null;
     const tick = (now: number) => {
       const dtMinutes = Math.min(100, now - last) / MS_PER_ROAST_MINUTE;
       last = now;
@@ -76,11 +89,13 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
       trail.push({ minute, temp: s.probe, bean: s.bean });
       if (crackAt === null && isCrack(trail, s.probe)) {
         crackAt = minute;
+        crackRor = rateOfRise(trail, minute);
         setCrack(minute);
+        setRorAtCrack(crackRor);
       }
       setPoints([...trail]);
       if ((crackAt !== null && minute >= crackAt + 0.25) || minute >= LAST_MINUTE) {
-        recordTry(drill.id, offBy(crackAt, t));
+        recordTry(drill.id, offBy(crackAt, t, crackRor));
         setPhase('done');
       } else {
         frameRef.current = requestAnimationFrame(tick);
@@ -114,7 +129,15 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
     title = crack !== null ? 'First crack' : paceText(pace).replace(/^./, (c) => c.toUpperCase());
     body = 'Stay close to the dotted line. Change the heat if you drift.';
   }
-  if (phase === 'done') ({ title, body } = verdict(crack, t));
+  if (phase === 'done') ({ title, body } = verdict(crack, t, rorAtCrack));
+
+  // The rate of rise, live, once the reading has turned and started climbing.
+  const showRor = t.rorTarget !== undefined;
+  const turning = points.length ? points.reduce((low, p) => (p.temp < low.temp ? p : low), points[0]) : null;
+  const climbing = showRor && now && turning && now.minute > turning.minute + 0.25;
+  const rorNow = climbing ? rateOfRise(points, now.minute) : null;
+  const rorLine = climbing ? rorCurve(points, turning.minute, now.minute) : [];
+  const ror = rorScale(height);
 
   return (
     <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden" style={{ backgroundColor: color, color: INK }}>
@@ -122,7 +145,10 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
       <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
         <div>
           <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(now?.temp ?? preheat)}°F</div>
-          <div className="mt-2 text-lg">{phase === 'ready' ? 'drum, before the beans go in' : 'bean probe'}</div>
+          <div className="mt-2 text-lg">
+            {phase === 'ready' ? 'drum, before the beans go in' : 'bean probe'}
+            {rorNow !== null && <>, rising <span className="font-semibold">{Math.max(0, rorNow).toFixed(0)}°F/min</span></>}
+          </div>
         </div>
         <div className="max-w-[9rem] text-right text-lg leading-tight">{drill.title}<br /><span className="opacity-75">{clock(now?.minute ?? 0)} · {batch} g</span></div>
       </div>
@@ -133,6 +159,13 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
           <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
           <path d={pointsPath(onPace.drawn, x, y)} fill="none" stroke={INK} strokeWidth={2.5} strokeDasharray="2 8" strokeLinecap="round" />
           {previous && <path d={pointsPath(previous, x, y)} fill="none" stroke={INK} strokeOpacity={0.3} strokeWidth={5} strokeLinecap="round" />}
+          {showRor && (
+            <g>
+              <line x1={x(t.target.from) - 40} x2={x(t.target.to) + 40} y1={ror(t.rorTarget!)} y2={ror(t.rorTarget!)} stroke={INK} strokeWidth={2} strokeOpacity={0.5} />
+              <text x={x(t.target.to) + 44} y={ror(t.rorTarget!) + 5} fontSize={13} fill={INK}>{t.rorTarget}°F/min</text>
+            </g>
+          )}
+          {showRor && <RorCurve points={rorLine} x={x} height={height} />}
           {points.length > 1 && <path d={pointsPath(points, x, y)} fill="none" stroke={INK} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />}
           {crack !== null && <Mark x={x(crack)} y={y(CRACK_TEMP)} label="First crack" color={color} above />}
           {now && phase === 'running' && <Bean x={x(now.minute)} y={y(now.temp)} color={color} />}

@@ -87,7 +87,7 @@ export function paceVersus(reference: Point[], minute: number, temp: number): nu
 }
 
 // The landmarks of a roast, and the phases between them.
-export type Landmark = 'charge' | 'turning' | 'dryEnd' | 'crack' | 'drop';
+export type Landmark = 'charge' | 'turning' | 'rorPeak' | 'dryEnd' | 'crack' | 'drop';
 export type Phase = 'drying' | 'browning' | 'development';
 export type Landmarks = Record<Landmark, RoastPoint>;
 
@@ -95,11 +95,44 @@ export function landmarks(run: Run): Landmarks {
   const { points, turning } = run;
   const dryEnd = points.find((p) => p.minute > turning.minute && p.temp >= DRY_END_TEMP) ?? points[points.length - 1];
   const crack = run.crack === null ? points[points.length - 1] : points[Math.min(points.length - 1, Math.round(run.crack * 60))];
-  return { charge: points[0], turning, dryEnd, crack, drop: points[points.length - 1] };
+  // Where the rate of rise peaks, between the turning point and the end of drying.
+  let rorPeak = turning, best = -Infinity;
+  for (const p of points) {
+    if (p.minute <= turning.minute + 0.25 || p.minute > dryEnd.minute) continue;
+    const r = rateOfRise(points, p.minute);
+    if (r > best) { best = r; rorPeak = p; }
+  }
+  return { charge: points[0], turning, rorPeak, dryEnd, crack, drop: points[points.length - 1] };
 }
 
 export function phaseAt(marks: Landmarks, minute: number): Phase {
   if (minute < marks.dryEnd.minute) return 'drying';
   if (minute < marks.crack.minute) return 'browning';
   return 'development';
+}
+
+// Rate of rise: °F gained per minute over the last `window` minutes, the way roasting software
+// shows it. Works on any curve, evenly spaced or not.
+export const ROR_WINDOW = 0.5;
+export function rateOfRise(points: Point[], minute: number, window = ROR_WINDOW): number {
+  const at = (m: number) => {
+    let lo = 0, hi = points.length - 1;
+    if (m <= points[0].minute) return points[0].temp;
+    if (m >= points[hi].minute) return points[hi].temp;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (points[mid].minute <= m) lo = mid; else hi = mid;
+    }
+    const a = points[lo], b = points[hi];
+    return a.temp + ((m - a.minute) / (b.minute - a.minute || 1)) * (b.temp - a.temp);
+  };
+  return (at(minute) - at(Math.max(points[0].minute, minute - window))) / window;
+}
+
+// The rate of rise along a curve from the turning point on, every five seconds, for drawing.
+export function rorCurve(points: Point[], from: number, to: number): Point[] {
+  const out: Point[] = [];
+  for (let m = from; m <= to; m += 1 / 12) out.push({ minute: m, temp: Math.max(0, rateOfRise(points, m)) });
+  if (to > from) out.push({ minute: to, temp: Math.max(0, rateOfRise(points, to)) });
+  return out;
 }

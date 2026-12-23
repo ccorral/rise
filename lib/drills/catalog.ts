@@ -1,7 +1,7 @@
 // The drills, in the order they're meant to be taken. Every curve comes from the
 // calibrated model, so changing a setup here changes what the lesson shows.
 
-import { landmarks, simulate, type Landmark, type Phase, type Run, type Setup } from './sim';
+import { landmarks, rateOfRise, simulate, type Landmark, type Phase, type Run, type Setup } from './sim';
 
 export type Window = { from: number; to: number }; // minutes
 
@@ -28,6 +28,8 @@ export type CrackWindowTry = {
   target: Window;
   batch: { first: number; min: number; max: number };
   intro: string; // what the try asks, with {batch} replaced
+  rorTarget?: number;     // when set, the rate of rise at first crack must be at least this (°F/min)
+  referenceHeat?: number; // heat for the dotted on-pace line; default 0.75
 };
 
 export type DropTry = {
@@ -72,7 +74,7 @@ export type Drill = {
   concept: ConceptId;
   title: string;
   summary: string;
-  headline: 'crack' | 'development' | 'landmark';
+  headline: 'crack' | 'development' | 'landmark' | 'ror';
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
   try: CrackWindowTry | DropTry | PhasesTry | ListenTry;
@@ -117,6 +119,20 @@ export function levelFor(development: number, levels: RoastLevel[]): string {
 }
 
 const CURVE_ROAST: Setup = { batch: 500, preheat: 390, heat: steady(0.75) };
+// The rate of rise lesson roasts at 90% heat (the logs' burner ran 70-100%, median 85%), which puts
+// its rates near the logs' medians: about 45 at the peak, 10 at first crack.
+const ROR_ROAST: Setup = { batch: 500, preheat: 365, heat: steady(0.9) };
+
+// For the rate of rise lesson: the rate at each landmark.
+const rorSettings = (run: Run): Setting[] => {
+  const m = landmarks(run);
+  const at = (p: { minute: number }) => Math.round(rateOfRise(run.points, p.minute));
+  return [
+    { label: 'Drying ends', value: at(m.dryEnd), unit: '°F/min' },
+    { label: 'First crack', value: at(m.crack), unit: '°F/min' },
+    { label: 'Drop', value: at(m.drop), unit: '°F/min' },
+  ];
+};
 
 export const DRILLS: Drill[] = [
   {
@@ -195,6 +211,50 @@ export const DRILLS: Drill[] = [
       },
     ],
     try: { kind: 'listen', window: { from: 0, to: 6 }, batch: { first: 500, min: 400, max: 650 } },
+  },
+  {
+    id: 'rate-of-rise',
+    concept: 'reading',
+    title: 'Rate of rise',
+    summary: 'How fast the temperature is climbing, and why it should fall steadily into first crack.',
+    headline: 'ror',
+    target: () => CRACK_TARGET,
+    beats: [
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'turning',
+        title: 'How fast it’s climbing',
+        body: 'Degrees gained per minute, averaged over 30 seconds. It starts from zero at the turning point.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'rorPeak',
+        title: 'It peaks soon after',
+        body: 'The cold beans soak up heat fast, so the rate jumps to about 45°F a minute.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'dryEnd',
+        title: 'Then it should fall steadily',
+        body: 'About 15 to 20 when drying ends, 10 at first crack and 5 at the drop, in the roasts we learned from.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'crack',
+        compare: { setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.2, label: 'Hot drum, 75% heat', mainLabel: 'Cooler drum, 90% heat' },
+        title: 'Arrive at first crack with momentum',
+        body: 'Both crack near 9:00. Less heat in the drum and more from the burner keeps the rate up.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'drop',
+        title: 'A rising rate is a warning',
+        body: 'A late climb means the roast is speeding up when it should ease off. 8 of our 55 roasts did.',
+      },
+    ],
+    try: {
+      kind: 'crack-window',
+      target: CRACK_TARGET,
+      batch: { first: 500, min: 500, max: 650 },
+      intro: 'This batch is {batch} g. Land first crack between 8:30 and 9:30 with the rate still at 8°F a minute or more.',
+      rorTarget: 8,
+      referenceHeat: 0.9,
+    },
   },
   {
     id: 'running-late',
