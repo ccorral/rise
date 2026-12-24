@@ -31,7 +31,7 @@ function verdict(crack: number | null, t: CrackWindowTry, rorAtCrack: number | n
   if (crack < t.target.from) return { title: 'Too fast', body: `First crack at ${clock(crack)}, ${seconds(t.target.from - crack)} before the target. Try a cooler drum or a little less heat.` };
   if (crack > t.target.to) return { title: 'Too slow', body: `First crack at ${clock(crack)}, ${seconds(crack - t.target.to)} after the target. Start hotter, or add heat sooner.` };
   if (t.rorTarget !== undefined && rorAtCrack !== null) {
-    if (rorAtCrack < t.rorTarget) return { title: 'Running out of steam', body: `First crack on time at ${clock(crack)}, but the rate was down to ${rorAtCrack.toFixed(1)}°F a minute. Start the drum cooler and use more heat.` };
+    if (rorAtCrack < t.rorTarget) return { title: 'Running out of steam', body: `First crack on time at ${clock(crack)}, but the rate was down to ${rorAtCrack.toFixed(1)}°F a minute. Keep more heat on, and if crack then comes early, start the drum a little cooler.` };
     return { title: 'On time, with momentum', body: `First crack at ${clock(crack)}, still rising ${rorAtCrack.toFixed(1)}°F a minute.` };
   }
   return { title: 'Right on time', body: `First crack at ${clock(crack)}, inside the target.` };

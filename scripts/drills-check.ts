@@ -47,6 +47,19 @@ crackLesson('racing-ahead', ['on', 'early', 'early', 'on'], [null, 'on', 'on', '
   check(dev[2] > DEVELOPMENT_TARGET.to, `when-to-drop step 3 is too long (${clock(dev[2])})`);
   check(inWindow(dev[3], DEVELOPMENT_TARGET), `when-to-drop step 4 is on target (${clock(dev[3])})`);
   check(main.every((r) => inWindow(r.crack)), 'when-to-drop: the lesson roast cracks on target');
+
+  // "Or about a fifth of the roast ... most roasts spent 18 to 24%": the logs' middle half, and the
+  // lesson roast shown with it lands inside.
+  const logs = JSON.parse(readFileSync('data/calibration/stratto-roasts.json', 'utf8')).roasts as { events: { firstCrack: number; drop: number } }[];
+  const shares = logs.map((r) => ((r.events.drop - r.events.firstCrack) / r.events.drop) * 100).sort((a, b) => a - b);
+  const q = (p: number) => shares[Math.round(p * (shares.length - 1))];
+  check(Math.abs(q(0.25) - 18) < 1 && Math.abs(q(0.75) - 24) < 1, `when-to-drop: the logs' middle half is 18 to 24% (${q(0.25).toFixed(1)} to ${q(0.75).toFixed(1)}%)`);
+  const fifth = main[4];
+  const fifthShare = (dev[4] / fifth.points[fifth.points.length - 1].minute) * 100;
+  check(fifthShare >= 18 && fifthShare <= 24, `when-to-drop: the "fifth of the roast" step is 18 to 24% (${fifthShare.toFixed(1)}%)`);
+  // The Try's window, at an on-target crack, falls in the same range.
+  const atNine = [DEVELOPMENT_TARGET.from, DEVELOPMENT_TARGET.to].map((d) => (d / (9 + d)) * 100);
+  check(atNine[0] >= 12 && atNine[1] <= 26, `when-to-drop: the Try's window is ${atNine[0].toFixed(0)} to ${atNine[1].toFixed(0)}% of a 9:00 roast`);
 }
 
 // Every crack-window Try: the default settings miss, a drum setting inside the slider hits.

@@ -308,7 +308,7 @@ export const DRILLS: Drill[] = [
         setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'crack',
         compare: { setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.2, label: 'Hot drum, 75% heat', mainLabel: 'Cooler drum, 90% heat' },
         title: 'Arrive at first crack with momentum',
-        body: 'Both crack near 9:00. Less heat in the drum and more from the burner keeps the rate up.',
+        body: 'Both crack near 9:00, but the one with more burner heat still has a strong rate at crack. Heat kept on late keeps the roast moving.',
       },
       {
         setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'drop',
@@ -534,6 +534,12 @@ export const DRILLS: Drill[] = [
         settings: dropSettings,
         title: 'Aim for 1½ to 2½ minutes',
         body: 'That’s where most roasters in our data dropped: about 2¼ minutes after first crack.',
+      },
+      {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,
+        settings: dropSettings,
+        title: 'Or about a fifth of the roast',
+        body: 'Some roasters count this time as a share of the whole roast instead. In our data, most roasts spent 18 to 24% of their time after first crack.',
       },
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,

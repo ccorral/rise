@@ -103,7 +103,7 @@ export function DrillList() {
 
         <div className="mx-auto max-w-xl px-6 md:max-w-none"><UpNext drill={next} progress={progress} /></div>
 
-        <div className="mt-8 md:grid md:grid-cols-3 md:gap-5 md:px-6 md:pb-12">
+        <div className="mt-8 md:grid md:grid-cols-3 md:gap-5 md:px-6 md:pb-10">
           {groups.map(({ concept, drills, first }) => {
             const groupDone = drills.filter((d) => progress[d.id]?.passed).length;
             return (
@@ -148,6 +148,10 @@ export function DrillList() {
             );
           })}
         </div>
+
+        <footer className="mx-auto max-w-xl px-6 pb-12 pt-8 md:max-w-none md:pt-0">
+          <Link href="/about" transitionTypes={['nav-forward']} className="text-base underline decoration-2 underline-offset-2 opacity-80">About & sources</Link>
+        </footer>
       </div>
     </main>
   );

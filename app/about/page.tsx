@@ -1,0 +1,57 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { PageSlide } from '@/components/drills/PageSlide';
+
+export const metadata: Metadata = { title: 'About & sources · Rise' };
+
+// The home screen's ink and green-bean ground (INK and beanColor(295) in chart.tsx, a client module).
+const INK = '#231c10';
+const GROUND = 'rgb(168 186 124)';
+const A = 'underline decoration-2 underline-offset-2';
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="border-t-[3px] pt-4" style={{ borderColor: INK }}>
+      <h2 className="text-xl font-semibold leading-tight">{title}</h2>
+      <div className="mt-2 space-y-3 text-lg leading-snug">{children}</div>
+    </section>
+  );
+}
+
+export default function About() {
+  return (
+    <PageSlide>
+      <main className="min-h-dvh" style={{ color: INK, backgroundColor: GROUND }}>
+        <div className="mx-auto max-w-xl space-y-8 px-6 pb-16 pt-8 md:pt-12">
+          <Link href="/" transitionTypes={['nav-back']} className="inline-block text-lg font-semibold">‹ Drills</Link>
+          <h1 className="text-5xl font-semibold leading-none tracking-tight">About & sources</h1>
+
+          <Section title="How the roasts work">
+            <p>The curves in Rise come from a small heat model of a drum roaster, written for Rise and fitted to the 55 real roasts below. It runs on your phone as you roast.</p>
+            <p>The model is a simplification. Where a lesson gives its estimate, such as how long heat takes to act or how far the beans run ahead of the probe, it says so. Your roaster will differ.</p>
+          </Section>
+
+          <Section title="Roast data">
+            <p>
+              J. V. Almeida Teodoro, G. Ximenes Verdan Pontes, L. Moretz-Sohn David Vieira and H. Lopes Galvao,{' '}
+              <a className={A} href="https://doi.org/10.5281/zenodo.21383047">“Open Dataset of Coffee Roasting Profiles and Physical Variables”</a>, Zenodo, 2026.
+              Licensed under <a className={A} href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+            </p>
+            <p>Rise uses the 55 Carmomaq Stratto roasts in it, converted to °F and timed from charge. The figures quoted in the lessons, such as when roasters dropped, are measured from these logs.</p>
+          </Section>
+
+          <Section title="Inspiration">
+            <p>
+              Prof. Steven Abbott’s free <a className={A} href="https://www.stevenabbott.co.uk/practical-mechanical/Coffee-Roasting.php">coffee roasting simulator</a> showed that a simple model can teach a lot about a roast. Rise’s model is its own, but the idea owes a debt to his.
+            </p>
+          </Section>
+
+          <Section title="Further reading">
+            <p>Rise covers reading and steering a roast. For the craft around it, from green coffee to tasting, roasters often recommend Scott Rao’s <i>The Coffee Roaster’s Companion</i>.</p>
+            <p className="text-base opacity-80">Rise isn’t connected to or endorsed by anyone named on this page.</p>
+          </Section>
+        </div>
+      </main>
+    </PageSlide>
+  );
+}

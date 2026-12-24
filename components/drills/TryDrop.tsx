@@ -30,11 +30,14 @@ function levelVerdict(development: number, level: RoastLevel, levels: RoastLevel
   return { title: 'Too long', body: `You dropped ${clock(development)} after first crack: that’s ${reached}. ${level.name} ends at ${clock(to)}.` };
 }
 
-function verdict(development: number, t: DropTry, droppedForYou: boolean) {
+// Development as a share of the whole roast, which some roasters aim for instead of a time.
+const share = (development: number, crack: number) => `That’s ${Math.round((development / (crack + development)) * 100)}% of the roast.`;
+
+function verdict(development: number, crack: number, t: DropTry, droppedForYou: boolean) {
   if (droppedForYou) return { title: 'Way too long', body: `The roast ran ${clock(development)} past first crack, so it was dropped for you. Aim for ${clock(t.development.from)} to ${clock(t.development.to)}.` };
-  if (development < t.development.from) return { title: 'Too soon', body: `You dropped ${clock(development)} after first crack, ${seconds(t.development.from - development)} early. The coffee would taste grassy and sour.` };
-  if (development > t.development.to) return { title: 'Too long', body: `You dropped ${clock(development)} after first crack, ${seconds(development - t.development.to)} late. The bright flavors would start to fade.` };
-  return { title: 'Nicely developed', body: `You dropped ${clock(development)} after first crack, inside the window.` };
+  if (development < t.development.from) return { title: 'Too soon', body: `You dropped ${clock(development)} after first crack, ${seconds(t.development.from - development)} early, so it would taste grassy and sour. ${share(development, crack)}` };
+  if (development > t.development.to) return { title: 'Too long', body: `You dropped ${clock(development)} after first crack, ${seconds(development - t.development.to)} late, so the bright flavors would start to fade. ${share(development, crack)}` };
+  return { title: 'Nicely developed', body: `You dropped ${clock(development)} after first crack, inside the window. ${share(development, crack)}` };
 }
 
 type Phase = 'ready' | 'running' | 'done';
@@ -120,7 +123,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
   if (phase === 'done' && result) {
     ({ title, body } = level && t.levels
       ? levelVerdict(result.development, level, t.levels, result.forYou)
-      : verdict(result.development, t, result.forYou));
+      : verdict(result.development, crack ?? 0, t, result.forYou));
   }
 
   return (
