@@ -140,7 +140,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   const focusPoint = (i: number) => landmarks(runs.main[i])[beats[i].focus ?? 'drop'];
   const focus = isLandmark || isRor ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
   // A 'ror' drill: the rate of rise at the focus, and its curve, glide between steps too.
-  const rorAt = (i: number) => Math.max(0, rateOfRise(runs.main[i].points, focusPoint(i).minute));
+  // At the turning point a trailing window still reads the fall after charge, so it shows as zero
+  // there; elsewhere a falling temperature shows as a negative rate.
+  const rorAt = (i: number) => {
+    const r = rateOfRise(runs.main[i].points, focusPoint(i).minute);
+    return beats[i].focus === 'turning' ? Math.max(0, r) : r;
+  };
   const rorValue = isRor ? lerp(rorAt(from), rorAt(to), k) : 0;
   const rorOf = (run: Run) => rorCurve(run.points, run.turning.minute, run.points[run.points.length - 1].minute);
   const rorLine = isRor ? morphPoints(rorOf(runs.main[from]), rorOf(runs.main[to]), k) : [];
@@ -157,7 +162,7 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
           <div>
             {isRor ? (
               <>
-                <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(rorValue)}<span className="text-3xl">°F/min</span></div>
+                <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(rorValue) < 0 ? '−' : ''}{Math.abs(Math.round(rorValue))}<span className="text-3xl">°F/min</span></div>
                 <div className="mt-2 text-lg">rate of rise, {LANDMARK_NAMES[nearest.focus ?? 'drop']}</div>
               </>
             ) : focus ? (
@@ -218,9 +223,9 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
             {isRor && focus
               ? (
                 <g>
-                  <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={ror(rorValue)} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+                  <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={ror(Math.max(0, rorValue))} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
                   <circle cx={x(focus.minute)} cy={y(focus.temp)} r={6} fill={GROUND} stroke={INK} strokeWidth={3} />
-                  <circle cx={x(focus.minute)} cy={ror(rorValue)} r={9} fill={INK} />
+                  <circle cx={x(focus.minute)} cy={ror(Math.max(0, rorValue))} r={9} fill={INK} />
                 </g>
               )
               : focus

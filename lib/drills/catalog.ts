@@ -62,6 +62,18 @@ export type PhasesTry = {
   batch: { first: number; min: number; max: number };
 };
 
+// A roast whose heat is cut hard just before first crack. Turn it back up in time to keep the
+// rate of rise above a floor until the drop.
+export type StallTry = {
+  kind: 'stall';
+  heat: number;      // steady heat until the cut, 0-1
+  cutTo: number;     // the heat it's cut to
+  cutBefore: number; // minutes before first crack the cut comes
+  dropAfter: number; // minutes after first crack the roast is dropped
+  floor: number;     // °F/min the rate must stay at or above, from first crack to the drop
+  batch: { first: number; min: number; max: number };
+};
+
 // Listen to a roast with the numbers hidden, and press at the first pop of first crack.
 export type ListenTry = {
   kind: 'listen';
@@ -77,7 +89,7 @@ export type Drill = {
   headline: 'crack' | 'development' | 'landmark' | 'ror';
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
-  try: CrackWindowTry | DropTry | PhasesTry | ListenTry;
+  try: CrackWindowTry | DropTry | PhasesTry | ListenTry | StallTry;
 };
 
 const steady = (heat: number) => () => heat;
@@ -133,6 +145,28 @@ const rorSettings = (run: Run): Setting[] => {
     { label: 'Drop', value: at(m.drop), unit: '°F/min' },
   ];
 };
+
+// For the stall lesson: the heat, and how low the rate sank between first crack and the drop.
+export function lowestRorAfterCrack(run: Run): number {
+  const end = run.points[run.points.length - 1].minute;
+  let low = Infinity;
+  for (let m = run.crack ?? end; m <= end + 1e-9; m += 1 / 60) low = Math.min(low, rateOfRise(run.points, m));
+  return low;
+}
+const stallSettings = (heat: string) => (run: Run): Setting[] => [
+  { label: 'Heat', value: heat },
+  { label: 'Lowest rate', value: Math.round(lowestRorAfterCrack(run)), unit: '°F/min' },
+  { label: 'At drop', value: Math.round(rateOfRise(run.points, run.points[run.points.length - 1].minute)), unit: '°F/min' },
+];
+// The stall lesson's roasts: the rate of rise lesson's roast (90% heat, cracks near 9:00), with
+// the heat changed around first crack. The crack time is fixed so the changes line up with it.
+const STALL_CRACK = 9;
+const heatAround = (changes: [number, number][]) => (m: number) => {
+  let heat = 0.9;
+  for (const [at, to] of changes) if (m >= STALL_CRACK + at) heat = to;
+  return heat;
+};
+const STALL_DROP = 2.25;
 
 export const DRILLS: Drill[] = [
   {
@@ -441,6 +475,45 @@ export const DRILLS: Drill[] = [
       batch: { first: 500, min: 400, max: 650 },
       levels: ROAST_LEVELS,
     },
+  },
+  {
+    id: 'dont-stall',
+    concept: 'finishing',
+    title: 'Don’t let it stall',
+    summary: 'Cut the heat too far after first crack and the roast stops climbing. Learn to keep it moving.',
+    headline: 'ror',
+    target: () => CRACK_TARGET,
+    beats: [
+      {
+        setup: ROR_ROAST, dropAfter: STALL_DROP, settings: stallSettings('90%'), band: null, focus: 'crack',
+        title: 'After first crack, the rate keeps easing',
+        body: 'At steady heat it’s about 9°F a minute at first crack and 5 by the drop. The beans keep climbing.',
+      },
+      {
+        setup: { ...ROR_ROAST, heat: heatAround([[0, 0.3]]) }, dropAfter: STALL_DROP, settings: stallSettings('90% → 30%'), band: null, focus: 'drop',
+        compare: { setup: ROR_ROAST, dropAfter: STALL_DROP, label: 'Steady 90%', mainLabel: 'Cut to 30% at crack' },
+        title: 'Cut too far and it stalls',
+        body: 'Drop the heat to 30% at first crack and, two minutes later, the rate is down to zero. The beans stop climbing.',
+      },
+      {
+        setup: { ...ROR_ROAST, heat: heatAround([[0, 0]]) }, dropAfter: STALL_DROP, settings: stallSettings('90% → off'), band: null, focus: 'drop',
+        compare: { setup: ROR_ROAST, dropAfter: STALL_DROP, label: 'Steady 90%', mainLabel: 'Heat off at crack' },
+        title: 'Below zero, it crashes',
+        body: 'Turn the heat off and the temperature falls back. Roasters blame stalls and crashes for flat, baked-tasting coffee.',
+      },
+      {
+        setup: { ...ROR_ROAST, heat: heatAround([[-0.5, 0.3], [0, 0.9]]) }, dropAfter: STALL_DROP, settings: stallSettings('30% → 90%'), band: null, focus: 'drop',
+        compare: { setup: { ...ROR_ROAST, heat: heatAround([[-0.5, 0.3], [1, 0.9]]) }, dropAfter: STALL_DROP, label: 'A minute later', mainLabel: 'Right at crack' },
+        title: 'Heat takes a minute to act',
+        body: 'Both cut to 30% just before crack, then go back to 90%. At crack, the rate holds. A minute later, it sinks to about 1 first.',
+      },
+      {
+        setup: { ...ROR_ROAST, heat: heatAround([[0, 0.75]]) }, dropAfter: STALL_DROP, settings: stallSettings('90% → 75%'), band: null, focus: 'drop',
+        title: 'Ease off, don’t cut',
+        body: 'Our 55 logged roasts kept the burner at 70% or more, and none stalled. 53 still rose 2°F a minute or more at the drop.',
+      },
+    ],
+    try: { kind: 'stall', heat: 0.9, cutTo: 0.3, cutBefore: 0.5, dropAfter: STALL_DROP, floor: 2, batch: { first: 500, min: 450, max: 550 } },
   },
 ];
 

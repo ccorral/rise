@@ -8,7 +8,7 @@ import { useProgress, type DrillProgress } from '@/lib/drills/progress';
 
 // Each drill's band takes the bean color from its moment in the roast, so the page
 // browns as you go down, the way the beans do.
-const BAND_TEMPS = [300, 308, 316, 325, 334, 343, 352]; // beanColor tops out at 352°F
+const BAND_TEMPS = [298, 305, 312, 320, 328, 336, 344, 352]; // beanColor tops out at 352°F
 const bandColor = (i: number) => beanColor(BAND_TEMPS[i] ?? BAND_TEMPS[BAND_TEMPS.length - 1]);
 
 // Concept groups, each with the course position of its first drill (for the band colors).
@@ -25,6 +25,8 @@ function status(p: DrillProgress | undefined, drill: Drill) {
   if (p.passed) return { text: `Done. ${tries}`, done: true };
   // A phases drill records wrong answers, not seconds.
   if (drill.try.kind === 'phases') return { text: `${tries}. Best: ${drill.try.stops - (p.bestOffBy ?? drill.try.stops)} of ${drill.try.stops} right`, done: false };
+  // A stall drill records how far the lowest rate fell short of its floor, in tenths of a °F/min.
+  if (drill.try.kind === 'stall' && p.bestOffBy !== null) return { text: `${tries}. Best: lowest rate ${(drill.try.floor - p.bestOffBy / 10).toFixed(1)}°F/min`, done: false };
   if (p.bestOffBy === null || p.bestOffBy >= 999) return { text: `${tries}. Not there yet`, done: false };
   return { text: `${tries}. Closest: ${clock(p.bestOffBy / 60)} off`, done: false };
 }

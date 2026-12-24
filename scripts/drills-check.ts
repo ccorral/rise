@@ -2,8 +2,9 @@
 // words match its simulated roasts, and every Try can be won without being trivial.
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
-import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, type CrackWindowTry } from '../lib/drills/catalog';
+import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lowestRorAfterCrack, type CrackWindowTry, type StallTry } from '../lib/drills/catalog';
 import { DRY_END_TEMP, landmarks, preheatFor, rateOfRise, simulate } from '../lib/drills/sim';
+import { readFileSync } from 'node:fs';
 import { LAST_POP_SECOND, PEAK_SECOND, popRate, popTimes } from '../lib/drills/crack';
 
 let failures = 0;
@@ -163,6 +164,53 @@ for (const drill of DRILLS) {
   const beats = drillById('hear-first-crack')!.beats;
   check(beats[1].sound!.from + beats[1].sound!.seconds / 2 >= 30 && beats[1].sound!.from <= 45, 'hear-first-crack: "Then it rolls" plays the peak');
   check(beats[3].sound!.from >= city, '"Nearly stopped: that’s City" plays from City on');
+}
+
+{
+  // Don't let it stall: each lesson step does what its words say.
+  const drill = drillById('dont-stall')!;
+  const { main, compare } = runsFor(drill);
+  const ror = (run: ReturnType<typeof simulate>, m: number) => rateOfRise(run.points, m);
+  const end = (run: ReturnType<typeof simulate>) => run.points[run.points.length - 1];
+  const steady = main[0];
+  check(Math.abs(ror(steady, steady.crack!) - 9) <= 1.5 && Math.abs(ror(steady, end(steady).minute) - 5) <= 1, `dont-stall: steady heat "about 9 at first crack and 5 by the drop" (${ror(steady, steady.crack!).toFixed(1)}, ${ror(steady, end(steady).minute).toFixed(1)})`);
+  const cut = main[1];
+  let zero = Infinity;
+  for (let m = cut.crack!; m <= end(cut).minute; m += 1 / 60) if (ror(cut, m) <= 0) { zero = m - cut.crack!; break; }
+  check(zero >= 1.6 && zero <= 2.4, `dont-stall: cut to 30% at crack, "two minutes later, the rate is down to zero" (${clock(zero)})`);
+  const off = main[2], offPeak = Math.max(...off.points.filter((p) => p.minute >= off.crack!).map((p) => p.temp));
+  check(lowestRorAfterCrack(off) < -1.5 && end(off).temp < offPeak - 2, `dont-stall: heat off at crack, "the temperature falls back" (${Math.round(offPeak)} → ${Math.round(end(off).temp)}°F)`);
+  check(lowestRorAfterCrack(main[3]) >= 3.5 && Math.abs(lowestRorAfterCrack(compare[3]!) - 1) <= 0.6, `dont-stall: back to 90% at crack holds, a minute later "sinks to about 1" (${lowestRorAfterCrack(main[3]).toFixed(1)}, ${lowestRorAfterCrack(compare[3]!).toFixed(1)})`);
+  check(lowestRorAfterCrack(main[4]) >= 2, `dont-stall: easing to 75% keeps the rate above 2 (${lowestRorAfterCrack(main[4]).toFixed(1)})`);
+
+  // "Our 55 logged roasts kept the burner at 70% or more, and none stalled. 53 still rose 2°F a minute or more at the drop."
+  type Logged = { samples: number[][]; events: { firstCrack: number; drop: number }; controls: number[][] };
+  const roasts: Logged[] = JSON.parse(readFileSync('data/calibration/stratto-roasts.json', 'utf8')).roasts;
+  const logRor = (r: Logged, second: number) => rateOfRise(r.samples.map(([t, temp]) => ({ minute: t / 60, temp })), second / 60);
+  const lowestPower = Math.min(...roasts.flatMap((r) => r.controls.filter((c) => c[0] <= r.events.drop).map((c) => c[2])));
+  let stalled = 0, rising = 0;
+  for (const r of roasts) {
+    let low = Infinity;
+    for (let t = r.events.firstCrack; t <= r.events.drop; t += 3) low = Math.min(low, logRor(r, t));
+    if (low <= 0) stalled++;
+    if (logRor(r, r.events.drop) >= 2) rising++;
+  }
+  check(roasts.length === 55 && lowestPower >= 70 && stalled === 0 && rising === 53, `dont-stall: the logs' claim (${roasts.length} roasts, burner ≥ ${lowestPower}%, ${stalled} stalled, ${rising} at 2°F/min or more at the drop)`);
+
+  // The exercise: leaving the heat cut stalls; turning it back up at first crack passes; a minute late misses.
+  const t: StallTry = drill.try as StallTry;
+  for (const batch of [t.batch.min, t.batch.first, t.batch.max]) {
+    const preheat = preheatFor(batch, t.heat, 9);
+    const crack = simulate({ batch, preheat, heat: () => t.heat }).crack!;
+    const play = (upAt: number | null) => {
+      const run = simulate({ batch, preheat, heat: (m) => (m < crack - t.cutBefore ? t.heat : upAt !== null && m >= crack + upAt ? t.heat : t.cutTo) }, t.dropAfter);
+      return lowestRorAfterCrack(run);
+    };
+    const left = play(null), atCrack = play(0), late = play(1);
+    check(left < 0, `dont-stall ${batch} g: leaving the heat at ${t.cutTo * 100}% stalls (${left.toFixed(1)})`);
+    check(atCrack >= t.floor, `dont-stall ${batch} g: back to ${t.heat * 100}% at first crack passes (${atCrack.toFixed(1)})`);
+    check(late < t.floor, `dont-stall ${batch} g: back to ${t.heat * 100}% a minute after crack misses (${late.toFixed(1)})`);
+  }
 }
 
 {
