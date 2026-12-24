@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bean, INK, Mark, MinuteTicks, RorCurve, TargetBand, beanColor, clock, pointsPath, roastScale, rorScale, useChartSize } from './chart';
 import { DrillTitle } from './DrillTitle';
 import { NavButton, Slider } from './Slider';
-import type { CrackWindowTry, Drill } from '@/lib/drills/catalog';
+import { lockedDrumFor, type CrackWindowTry, type Drill } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
 import { CRACK_TEMP, advance, charge, isCrack, paceVersus, preheatFor, rateOfRise, rorCurve, simulate, type RoastPoint } from '@/lib/drills/sim';
 
@@ -26,6 +26,8 @@ function paceText(pace: number | null) {
 
 function verdict(crack: number | null, t: CrackWindowTry, rorAtCrack: number | null) {
   if (crack === null) return { title: 'It never reached first crack', body: 'The beans ran out of heat. Start the drum hotter, or turn the heat up early.' };
+  if (t.lockedDrum && crack < t.target.from) return { title: 'Too fast', body: `First crack at ${clock(crack)}, ${seconds(t.target.from - crack)} early. The heat stayed high too long: ease it back before the curve catches up.` };
+  if (t.lockedDrum && crack > t.target.to) return { title: 'Too slow', body: `First crack at ${clock(crack)}, ${seconds(crack - t.target.to)} late. Turn the heat up sooner: it takes a couple of minutes to show.` };
   if (crack < t.target.from) return { title: 'Too fast', body: `First crack at ${clock(crack)}, ${seconds(t.target.from - crack)} before the target. Try a cooler drum or a little less heat.` };
   if (crack > t.target.to) return { title: 'Too slow', body: `First crack at ${clock(crack)}, ${seconds(crack - t.target.to)} after the target. Start hotter, or add heat sooner.` };
   if (t.rorTarget !== undefined && rorAtCrack !== null) {
@@ -49,7 +51,8 @@ type Phase = 'ready' | 'running' | 'done';
 export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { try: CrackWindowTry }; onLesson: () => void; onHome: () => void }) {
   const t = drill.try;
   const [batch, setBatch] = useState(t.batch.first);
-  const [preheat, setPreheat] = useState(390);
+  const [chosenPreheat, setPreheat] = useState(390);
+  const preheat = t.lockedDrum ? lockedDrumFor(batch, t.lockedDrum) : chosenPreheat;
   const [heat, setHeat] = useState(75);
   const [phase, setPhase] = useState<Phase>('ready');
   const [points, setPoints] = useState<RoastPoint[]>([]);
@@ -174,7 +177,7 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
       </div>
 
       <div className="mx-auto grid w-full max-w-xl gap-1 px-6 text-lg">
-        <Slider label="Drum at start" value={preheat} min={350} max={450} step={5} unit="°F" locked={phase !== 'ready' ? 'Locked' : undefined} onChange={setPreheat} ground={color} />
+        <Slider label="Drum at start" value={preheat} min={350} max={450} step={5} unit="°F" locked={phase !== 'ready' || t.lockedDrum ? 'Locked' : undefined} onChange={setPreheat} ground={color} />
         <Slider label="Heat" value={heat} min={0} max={100} unit="%" locked={phase === 'done' ? 'Locked' : undefined} onChange={changeHeat} ground={color} />
       </div>
 

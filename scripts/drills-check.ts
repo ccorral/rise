@@ -2,7 +2,7 @@
 // words match its simulated roasts, and every Try can be won without being trivial.
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
-import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lowestRorAfterCrack, type CrackWindowTry, type StallTry } from '../lib/drills/catalog';
+import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lockedDrumFor, lowestRorAfterCrack, type CrackWindowTry, type StallTry } from '../lib/drills/catalog';
 import { DRY_END_TEMP, landmarks, preheatFor, rateOfRise, simulate } from '../lib/drills/sim';
 import { readFileSync } from 'node:fs';
 import { MULTIPLES, STARTS, question } from '../lib/drills/probe';
@@ -60,6 +60,16 @@ for (const drill of DRILLS) {
   const describe = (run: ReturnType<typeof simulate>) =>
     `${clock(run.crack)}${t.rorTarget !== undefined && run.crack !== null ? `, ${rateOfRise(run.points, run.crack).toFixed(1)}°F/min` : ''}`;
   for (const batch of [t.batch.min, t.batch.first, t.batch.max]) {
+    if (t.lockedDrum) {
+      // Heat only: leaving it at 75% is late, full heat from the start is early, 90% from the start lands.
+      const drum = lockedDrumFor(batch, t.lockedDrum);
+      const at = (heat: number) => simulate({ batch, preheat: drum, heat: () => heat });
+      const asIs = at(0.75), full = at(1), ninety = at(0.9);
+      check(asIs.crack !== null && asIs.crack > t.target.to, `${drill.id} ${batch} g: left at 75% it's late (${describe(asIs)}, drum locked at ${drum}°F)`);
+      check(full.crack !== null && full.crack < t.target.from, `${drill.id} ${batch} g: full heat from the start is early (${describe(full)})`);
+      check(passes(ninety), `${drill.id} ${batch} g: 90% from the start lands (${describe(ninety)})`);
+      continue;
+    }
     const asIs = simulate({ batch, preheat: 390, heat: () => 0.75 });
     check(!passes(asIs), `${drill.id} ${batch} g: default settings miss the target (${describe(asIs)})`);
     const drum = preheatFor(batch, heat, (t.target.from + t.target.to) / 2);
@@ -165,6 +175,25 @@ for (const drill of DRILLS) {
   const beats = drillById('hear-first-crack')!.beats;
   check(beats[1].sound!.from + beats[1].sound!.seconds / 2 >= 30 && beats[1].sound!.from <= 45, 'hear-first-crack: "Then it rolls" plays the peak');
   check(beats[3].sound!.from >= city, '"Nearly stopped: that’s City" plays from City on');
+}
+
+{
+  // Heat takes time: the crack times the lesson quotes, and how slowly the rate responds.
+  const drill = drillById('heat-takes-time')!;
+  const { main, compare } = runsFor(drill);
+  const c = (i: number) => clock(main[i].crack);
+  check(c(0) === '10:45', `heat-takes-time: left at 75%, "first crack comes at 10:45" (${c(0)})`);
+  check(inWindow(main[1].crack), `heat-takes-time: up to 100% at 2:00 lands on time (${c(1)})`);
+  check(c(2) === '9:34' && !inWindow(main[2].crack), `heat-takes-time: at 6:00, "first crack at 9:34", late (${c(2)})`);
+  check(c(3) === '8:09' && !inWindow(main[3].crack), `heat-takes-time: full heat from the start, "first crack at 8:09", early (${c(3)})`);
+  check(inWindow(main[4].crack), `heat-takes-time: 90% from the start lands on time (${c(4)})`);
+  // "Thirty seconds later the rate has barely moved. It takes about two minutes to rise 2°F a minute,
+  // and keeps building after that."
+  const d = (minutes: number) => rateOfRise(main[1].points, 2 + minutes) - rateOfRise(compare[1]!.points, 2 + minutes);
+  check(d(0.5) < 0.5 && Math.abs(d(2) - 2) <= 0.5 && d(3) > d(2) + 0.3, `heat-takes-time: the rate responds slowly (+${d(0.5).toFixed(1)} after 30 s, +${d(2).toFixed(1)} after 2 min, +${d(3).toFixed(1)} after 3 min)`);
+  // "The drum started about 20°F too cool": against the drum that cracks this batch at 9:00 at 75%.
+  const right = preheatFor(500, 0.75, 9);
+  check(Math.abs(right - main[0].points[0].temp - 20) <= 3, `heat-takes-time: drum "about 20°F too cool" (${Math.round(main[0].points[0].temp)} vs ${Math.round(right)}°F)`);
 }
 
 {

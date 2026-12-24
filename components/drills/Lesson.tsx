@@ -138,6 +138,7 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   const isLandmark = drill.headline === 'landmark';
   const isRor = drill.headline === 'ror';
   const isProbe = drill.headline === 'probe';
+  const showRorCurves = isRor || drill.rorCurves === true;
   const focusPoint = (i: number) => landmarks(runs.main[i])[beats[i].focus ?? 'drop'];
   const focus = isLandmark || isRor || isProbe ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
   // A 'ror' drill: the rate of rise at the focus, and its curve, glide between steps too.
@@ -149,7 +150,7 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   };
   const rorValue = isRor ? lerp(rorAt(from), rorAt(to), k) : 0;
   const rorOf = (run: Run) => rorCurve(run.points, run.turning.minute, run.points[run.points.length - 1].minute);
-  const rorLine = isRor ? morphPoints(rorOf(runs.main[from]), rorOf(runs.main[to]), k) : [];
+  const rorLine = showRorCurves ? morphPoints(rorOf(runs.main[from]), rorOf(runs.main[to]), k) : [];
   const ror = rorScale(height);
   // A 'probe' drill: where the beans really are, against what the probe reads.
   const beanAt = (i: number) => {
@@ -228,12 +229,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
                 )}
               </g>
             ))}
-            {isRor && beats.map((beat, i) => {
+            {showRorCurves && beats.map((beat, i) => {
               const ghost = runs.compare[i];
               const o = nearness(i);
               return ghost && beat.compare && o > 0 ? <RorCurve key={`ror-ghost-${i}`} points={rorOf(ghost)} x={x} height={height} label="" opacity={o * 0.35} /> : null;
             })}
-            {isRor && <RorCurve points={rorLine} x={x} height={height} />}
+            {showRorCurves && <RorCurve points={rorLine} x={x} height={height} />}
             {isProbe && (
               <g>
                 <path d={pointsPath(beanLine, x, y)} fill="none" stroke={INK} strokeWidth={3} strokeDasharray="10 7" strokeLinecap="round" />

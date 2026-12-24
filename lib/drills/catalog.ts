@@ -1,7 +1,7 @@
 // The drills, in the order they're meant to be taken. Every curve comes from the
 // calibrated model, so changing a setup here changes what the lesson shows.
 
-import { landmarks, rateOfRise, simulate, type Landmark, type Phase, type Run, type Setup } from './sim';
+import { landmarks, preheatFor, rateOfRise, simulate, type Landmark, type Phase, type Run, type Setup } from './sim';
 
 export type Window = { from: number; to: number }; // minutes
 
@@ -30,7 +30,15 @@ export type CrackWindowTry = {
   intro: string; // what the try asks, with {batch} replaced
   rorTarget?: number;     // when set, the rate of rise at first crack must be at least this (°F/min)
   referenceHeat?: number; // heat for the dotted on-pace line; default 0.75
+  // When set, the drum is locked: set so this batch cracks at `crackAt` at steady 75% heat.
+  // Only the heat can fix the roast.
+  lockedDrum?: { crackAt: number };
 };
+
+// The locked drum temperature for a batch, rounded to the slider's 1°F display.
+export function lockedDrumFor(batch: number, lock: { crackAt: number }): number {
+  return Math.round(preheatFor(batch, 0.75, lock.crackAt));
+}
 
 export type DropTry = {
   kind: 'drop';
@@ -96,6 +104,7 @@ export type Drill = {
   title: string;
   summary: string;
   headline: 'crack' | 'development' | 'landmark' | 'ror' | 'probe';
+  rorCurves?: boolean; // draw the rate of rise under the curves, for a drill whose headline isn't 'ror'
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
   try: CrackWindowTry | DropTry | PhasesTry | ListenTry | StallTry | ProbeTry;
@@ -154,6 +163,13 @@ const rorSettings = (run: Run): Setting[] => {
     { label: 'Drop', value: at(m.drop), unit: '°F/min' },
   ];
 };
+
+// The heat lesson's roast: 500 g with the drum about 20°F too cool, so at 75% it cracks at 10:45.
+const SLOW_DRUM = 366;
+const slow = (heat: (m: number) => number): Setup => ({ batch: 500, preheat: SLOW_DRUM, heat });
+const heatSettings = (heat: string, at: string): Setting[] => [
+  { label: 'Drum at start', value: SLOW_DRUM, unit: '°F' }, { label: 'Heat', value: heat }, { label: 'Changed at', value: at },
+];
 
 // For the probe lag lesson: what the probe reads, where the beans are, and the rate, at a landmark.
 const probeSettings = (focus: Landmark) => (run: Run): Setting[] => {
@@ -438,6 +454,53 @@ export const DRILLS: Drill[] = [
       target: CRACK_TARGET,
       batch: { first: 300, min: 250, max: 380 },
       intro: 'This batch is only {batch} g. Set the drum and the heat so first crack lands between 8:30 and 9:30.',
+    },
+  },
+  {
+    id: 'heat-takes-time',
+    concept: 'pacing',
+    title: 'Heat takes time',
+    summary: 'A heat change takes minutes to show. Learn to change it early, and by less.',
+    headline: 'crack',
+    rorCurves: true,
+    target: () => CRACK_TARGET,
+    beats: [
+      {
+        setup: slow(steady(0.75)), settings: heatSettings('75%', '–'),
+        title: 'This roast is running late',
+        body: 'The drum started about 20°F too cool. Left at 75% heat, first crack comes at 10:45.',
+      },
+      {
+        setup: slow((m) => (m >= 2 ? 1 : 0.75)), settings: heatSettings('75 → 100%', '2:00'),
+        compare: { setup: slow(steady(0.75)), label: 'left at 75%', mainLabel: 'up to 100% at 2:00' },
+        title: 'Turn it up, and wait',
+        body: 'Thirty seconds later the rate has barely moved. It takes about two minutes to rise 2°F a minute, and keeps building after that.',
+      },
+      {
+        setup: slow((m) => (m >= 6 ? 1 : 0.75)), settings: heatSettings('75 → 100%', '6:00'),
+        compare: { setup: slow((m) => (m >= 2 ? 1 : 0.75)), label: 'at 2:00', mainLabel: 'at 6:00' },
+        title: 'Wait to see it, and it’s too late',
+        body: 'The same change at 6:00 still leaves it late: first crack at 9:34, even at full heat.',
+      },
+      {
+        setup: slow(steady(1)), settings: heatSettings('100%', '0:00'),
+        compare: { setup: slow(steady(0.75)), label: 'left at 75%', mainLabel: '100% from the start' },
+        title: 'All the way up, and it races',
+        body: 'Full heat from the start overshoots: first crack at 8:09. By the time it shows, it’s too late to undo.',
+      },
+      {
+        setup: slow(steady(0.9)), settings: heatSettings('90%', '0:00'),
+        compare: { setup: slow(steady(1)), label: '100%', mainLabel: '90%' },
+        title: 'Small and early',
+        body: 'A smaller change, made early, lands on time. Then give it two minutes before you judge it.',
+      },
+    ],
+    try: {
+      kind: 'crack-window',
+      target: CRACK_TARGET,
+      batch: { first: 500, min: 450, max: 600 },
+      intro: 'This {batch} g batch’s drum started too cool, and it’s locked. Use the heat to land first crack between 8:30 and 9:30.',
+      lockedDrum: { crackAt: 10.75 },
     },
   },
   {
