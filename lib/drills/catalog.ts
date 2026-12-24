@@ -1,6 +1,7 @@
 // The drills, in the order they're meant to be taken. Every curve comes from the
 // calibrated model, so changing a setup here changes what the lesson shows.
 
+import { AIR_LOGS, logRun, probeAt, stepAt, type AirLog } from './airLogs';
 import { landmarks, preheatFor, rateOfRise, simulate, type Landmark, type Phase, type Run, type Setup } from './sim';
 
 export type Window = { from: number; to: number }; // minutes
@@ -11,6 +12,8 @@ export type Setting = { label: string; value: number | string; unit?: string; cl
 
 export type Beat = {
   setup: Setup;
+  log?: AirLog; // draw this logged roast instead of simulating `setup` (an 'air' drill)
+  at?: number;  // for an 'air' drill: the minute this step is about
   dropAfter?: number; // minutes after first crack the roast ends; default: just after crack
   settings: Setting[] | ((run: Run) => Setting[]); // a function reads them off the simulated roast
   compare?: { setup: Setup; dropAfter?: number; label: string; mainLabel: string };
@@ -91,6 +94,16 @@ export type ProbeTry = {
   batch: { first: number; min: number; max: number };
 };
 
+// Questions with one right answer each, about a logged roast shown above them. The options are
+// shuffled on each attempt; `options[0]` is the right one.
+export type QuizQuestion = { prompt: string; options: string[]; right: string; wrong: string };
+export type QuizTry = {
+  kind: 'quiz';
+  log: AirLog;
+  intro: string;
+  questions: QuizQuestion[];
+};
+
 // Listen to a roast with the numbers hidden, and press at the first pop of first crack.
 export type ListenTry = {
   kind: 'listen';
@@ -103,14 +116,29 @@ export type Drill = {
   concept: ConceptId;
   title: string;
   summary: string;
-  headline: 'crack' | 'development' | 'landmark' | 'ror' | 'probe';
+  headline: 'crack' | 'development' | 'landmark' | 'ror' | 'probe' | 'air';
   rorCurves?: boolean; // draw the rate of rise under the curves, for a drill whose headline isn't 'ror'
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
-  try: CrackWindowTry | DropTry | PhasesTry | ListenTry | StallTry | ProbeTry;
+  try: CrackWindowTry | DropTry | PhasesTry | ListenTry | StallTry | ProbeTry | QuizTry;
 };
 
 const steady = (heat: number) => () => heat;
+const clock = (minute: number) => { const s = Math.round(minute * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// For the Airflow lesson: a step about one minute of the logged roast. The setup is only a
+// placeholder: a step with a log draws the log.
+const LESSON_LOG = AIR_LOGS.lesson;
+const QUIZ_LOG = AIR_LOGS.quiz;
+const logStep = (log: AirLog, at: number, title: string, body: string): Beat => ({
+  setup: { batch: log.batch, preheat: 380, heat: steady(stepAt(log.power, at) / 100) },
+  log, at, band: null, title, body,
+  settings: [
+    { label: 'Burner', value: `${stepAt(log.power, at)}%` },
+    { label: 'Batch', value: `${log.batch} g` },
+    { label: 'Probe', value: Math.round(probeAt(log, at)), unit: '°F' },
+  ],
+});
 
 // For the drop lesson: when it cracked, how long since, and how hot the beans got.
 const dropSettings = (run: Run): Setting[] => {
@@ -504,6 +532,63 @@ export const DRILLS: Drill[] = [
     },
   },
   {
+    id: 'airflow',
+    concept: 'pacing',
+    title: 'Airflow',
+    summary: 'Roasters raise the air in steps. Learn when and why, and why to test it on your roaster.',
+    headline: 'air',
+    target: () => ({ from: 0, to: 0 }),
+    beats: [
+      logStep(LESSON_LOG, 0.75, 'Air runs through the whole roast',
+        'A fan pulls hot air through the drum. It carries heat to the beans and smoke out. This logged roast started at 30%.'),
+      logStep(LESSON_LOG, LESSON_LOG.air[1][0] + 0.1, 'Up a step as drying ends',
+        'Here it went to 40% as drying ended, with the burner left alone. In 38 of the 53 roasts that marked drying end, the first step came within 30 seconds of it.'),
+      logStep(LESSON_LOG, LESSON_LOG.events.firstCrack + 0.15, 'And again at first crack',
+        'Cracking beans give off smoke and chaff, and more air clears them out. 35 of the 55 roasts raised air within a minute of first crack.'),
+      logStep(LESSON_LOG, LESSON_LOG.events.drop, 'Most finished at 50%',
+        'This one did, like 39 of the 55 roasts. Another 12 went on to 60% near the end.'),
+      logStep(LESSON_LOG, LESSON_LOG.events.drop, 'What it does to the pace depends on the roaster',
+        'More air cools some drums and carries more heat in others. Change only the air, then watch the rate of rise.'),
+    ],
+    try: {
+      kind: 'quiz',
+      log: QUIZ_LOG,
+      intro: `Another roast from the same logs: ${QUIZ_LOG.batch} g at a steady ${QUIZ_LOG.power[0][1]}% burner. Five questions, about this roast and air in general.`,
+      questions: [
+        {
+          prompt: 'When did this roaster first raise the air?',
+          options: [`${clock(QUIZ_LOG.air[1][0])}, as drying ended`, 'At charge', `${clock(QUIZ_LOG.air[2][0])}, at first crack`, 'Never'],
+          right: `The first step up is at ${clock(QUIZ_LOG.air[1][0])}, as drying ended, like most roasts in the logs.`,
+          wrong: `The first step up is at ${clock(QUIZ_LOG.air[1][0])}, as drying ended. The one at ${clock(QUIZ_LOG.air[2][0])} is the second.`,
+        },
+        {
+          prompt: 'What was the air at the drop?',
+          options: [`${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}%`, '50%', '40%', '30%'],
+          right: `It went to ${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}% at ${clock(QUIZ_LOG.air[3][0])}, just before the drop. 12 of the 55 roasts ended at 60%.`,
+          wrong: `It went to ${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}% at ${clock(QUIZ_LOG.air[3][0])}, just before the drop at ${clock(QUIZ_LOG.events.drop)}.`,
+        },
+        {
+          prompt: 'Why do roasters add air around first crack?',
+          options: ['To clear the smoke and chaff', 'To make the cracks easier to hear', 'To finish drying the beans', 'To push the probe reading up'],
+          right: 'Cracking beans give off smoke and chaff. More air carries them out of the drum.',
+          wrong: 'It’s to clear the smoke and chaff the cracking beans give off. More air carries them out of the drum.',
+        },
+        {
+          prompt: 'You add 10% air on your own roaster. What happens to the pace?',
+          options: ['It depends on the roaster', 'It always slows down', 'It always speeds up', 'Nothing changes'],
+          right: 'More air cools some drums and carries more heat in others. Try it on yours and watch the rate of rise.',
+          wrong: 'It depends on the roaster: more air cools some drums and carries more heat in others. Try it on yours and watch the rate of rise.',
+        },
+        {
+          prompt: 'You raise the air and the burner together, and the rate of rise jumps. What did it?',
+          options: ['Can’t tell from this', 'The air', 'The burner', 'Both, equally'],
+          right: 'Two changes at once can’t be pulled apart. Change one thing, wait, and watch.',
+          wrong: 'You can’t tell: two changes at once can’t be pulled apart. Change one thing, wait, and watch.',
+        },
+      ],
+    },
+  },
+  {
     id: 'when-to-drop',
     concept: 'finishing',
     title: 'When to drop',
@@ -654,7 +739,7 @@ export function runsFor(drill: Drill) {
   let runs = lessonRuns.get(drill.id);
   if (!runs) {
     runs = {
-      main: drill.beats.map((b) => simulate(b.setup, b.dropAfter ?? 0.25)),
+      main: drill.beats.map((b) => (b.log ? logRun(b.log) : simulate(b.setup, b.dropAfter ?? 0.25))),
       compare: drill.beats.map((b) => (b.compare ? simulate(b.compare.setup, b.compare.dropAfter ?? 0.25) : null)),
     };
     lessonRuns.set(drill.id, runs);

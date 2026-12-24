@@ -8,7 +8,7 @@ import { useProgress, type DrillProgress, type Progress } from '@/lib/drills/pro
 
 // Each drill takes the bean color from its moment in the roast, so the course browns as it
 // goes, the way the beans do.
-const BAND_TEMPS = [295, 301, 308, 314, 320, 327, 333, 339, 346, 352]; // beanColor tops out at 352°F
+const BAND_TEMPS = [295, 301, 306, 312, 318, 323, 329, 335, 340, 346, 352]; // beanColor tops out at 352°F
 const bandColor = (i: number) => beanColor(BAND_TEMPS[i] ?? BAND_TEMPS[BAND_TEMPS.length - 1]);
 const GROUND = beanColor(295);
 
@@ -26,6 +26,8 @@ function status(p: DrillProgress | undefined, drill: Drill) {
   if (p.passed) return { text: `Done. ${tries}`, short: 'Done', done: true };
   // A phases or probe drill records wrong answers, not seconds.
   if (drill.try.kind === 'phases' || drill.try.kind === 'probe') return { text: `${tries}. Best: ${drill.try.stops - (p.bestOffBy ?? drill.try.stops)} of ${drill.try.stops} right`, short: tries, done: false };
+  // A quiz records wrong answers too.
+  if (drill.try.kind === 'quiz') return { text: `${tries}. Best: ${drill.try.questions.length - (p.bestOffBy ?? drill.try.questions.length)} of ${drill.try.questions.length} right`, short: tries, done: false };
   // A stall drill records how far the lowest rate fell short of its floor, in tenths of a °F/min.
   if (drill.try.kind === 'stall' && p.bestOffBy !== null) return { text: `${tries}. Best: lowest rate ${(drill.try.floor - p.bestOffBy / 10).toFixed(1)}°F/min`, short: tries, done: false };
   if (p.bestOffBy === null || p.bestOffBy >= 999) return { text: `${tries}. Not there yet`, short: tries, done: false };

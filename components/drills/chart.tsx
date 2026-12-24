@@ -123,3 +123,41 @@ export function RorCurve({ points, x, height, label = 'rate of rise', opacity = 
     </g>
   );
 }
+
+// Air from a roast log, as steps along the bottom of a roast chart on its own scale (0 to 100%),
+// each labelled with its setting.
+export function airScale(height: number) {
+  return (v: number) => height - 30 - (clamp(v, 0, 100) / 100) * (height * 0.3);
+}
+export function AirTrack({ steps, end, x, height, upTo = Infinity }: {
+  steps: [number, number][]; end: number; x: (m: number) => number; height: number; upTo?: number;
+}) {
+  const y = airScale(height);
+  const shown = steps.filter(([m]) => m <= Math.min(end, upTo));
+  if (shown.length === 0) return null;
+  const last = Math.min(end, upTo);
+  let d = '';
+  shown.forEach(([m, v], i) => {
+    d += `${i ? 'L' : 'M'}${x(m).toFixed(1)},${y(v).toFixed(1)} `;
+    const next = shown[i + 1]?.[0] ?? last;
+    d += `L${x(next).toFixed(1)},${y(v).toFixed(1)} `;
+  });
+  return (
+    <g>
+      <line x1={x(0)} x2={x(last)} y1={y(0)} y2={y(0)} stroke={INK} strokeOpacity={0.15} strokeWidth={1.5} />
+      <path d={d} fill="none" stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+      {shown.map(([m, v], i) => {
+        // Label each step at its middle, clear of the curve's early dip; a short last step gets its
+        // label tucked in at its end instead.
+        const next = shown[i + 1]?.[0] ?? last;
+        const short = x(next) - x(m) < 60;
+        if (short && i < shown.length - 1) return null;
+        return (
+          <text key={m} x={short ? x(next) : (x(m) + x(next)) / 2} y={y(v) - 7} fontSize={14} fill={INK} textAnchor={short ? 'end' : 'middle'}>
+            {i === 0 ? `air ${v}%` : `${v}%`}
+          </text>
+        );
+      })}
+    </g>
+  );
+}

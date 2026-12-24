@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  INK, Mark, MinuteTicks, RorCurve, TargetBand, rorScale, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
+  AirTrack, INK, Mark, MinuteTicks, airScale, RorCurve, TargetBand, rorScale, beanColor, clamp, clock, pointsPath, roastScale, useChartSize,
   type Point,
 } from './chart';
 import { DrillTitle } from './DrillTitle';
 import { useEffect, useRef, useState } from 'react';
 import { CrackAudio } from './crackAudio';
 import { useSwipeSteps } from './useSwipeSteps';
+import { probeAt, stepAt } from '@/lib/drills/airLogs';
 import { levelFor, runsFor, type Drill, type Setting } from '@/lib/drills/catalog';
 import { CRACK_TEMP, landmarks, rateOfRise, rorCurve, type Landmark, type Phase, type Run } from '@/lib/drills/sim';
 
@@ -138,9 +139,15 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   const isLandmark = drill.headline === 'landmark';
   const isRor = drill.headline === 'ror';
   const isProbe = drill.headline === 'probe';
+  const isAir = drill.headline === 'air';
   const showRorCurves = isRor || drill.rorCurves === true;
   const focusPoint = (i: number) => landmarks(runs.main[i])[beats[i].focus ?? 'drop'];
-  const focus = isLandmark || isRor || isProbe ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
+  // An 'air' drill: the minute each step is about, on the logged roast, and the air setting then.
+  const atOf = (i: number) => beats[i].at ?? 0;
+  const atMinute = lerp(atOf(from), atOf(to), k);
+  const airLog = nearest.log;
+  const airValue = airLog ? stepAt(airLog.air, atOf(Math.round(story))) : 0;
+  const focus = isAir && airLog ? { minute: atMinute, temp: probeAt(airLog, atMinute) } : isLandmark || isRor || isProbe ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
   // A 'ror' drill: the rate of rise at the focus, and its curve, glide between steps too.
   // At the turning point a trailing window still reads the fall after charge, so it shows as zero
   // there; elsewhere a falling temperature shows as a negative rate.
@@ -170,7 +177,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
       <div className="flex w-full flex-1 cursor-grab touch-pan-y select-none flex-col active:cursor-grabbing" {...handlers}>
         <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
           <div>
-            {isProbe && focus ? (
+            {isAir ? (
+              <>
+                <div className="text-6xl font-semibold leading-none tracking-tight">{airValue}%</div>
+                <div className="mt-2 text-lg">air at {clock(atMinute)}</div>
+              </>
+            ) : isProbe && focus ? (
               <>
                 <div className="text-6xl font-semibold leading-none tracking-tight">{Math.abs(Math.round(gap))}°F</div>
                 <div className="mt-2 text-lg">{Math.abs(gap) < 1.5 ? 'beans = probe' : gap > 0 ? 'beans ahead' : 'beans behind'}, {LANDMARK_NAMES[nearest.focus ?? 'drop']}</div>
@@ -245,7 +257,21 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
                 })()}
               </g>
             )}
-            {isProbe && focus
+            {isAir && airLog && (
+              <g>
+                <AirTrack steps={airLog.air} end={airLog.events.drop} x={x} height={height} />
+                <Mark x={x(airLog.events.firstCrack)} y={y(probeAt(airLog, airLog.events.firstCrack))} label="First crack" color={GROUND} />
+              </g>
+            )}
+            {isAir && airLog && focus
+              ? (
+                <g>
+                  <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={airScale(height)(airValue)} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
+                  <circle cx={x(focus.minute)} cy={y(focus.temp)} r={9} fill={INK} />
+                  <circle cx={x(focus.minute)} cy={airScale(height)(airValue)} r={7} fill={INK} />
+                </g>
+              )
+              : isProbe && focus
               ? (
                 <g>
                   <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={y(Math.max(200, beanFocus))} stroke={INK} strokeOpacity={0.4} strokeWidth={2} />

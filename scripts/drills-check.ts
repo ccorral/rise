@@ -2,9 +2,10 @@
 // words match its simulated roasts, and every Try can be won without being trivial.
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
-import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lockedDrumFor, lowestRorAfterCrack, type CrackWindowTry, type StallTry } from '../lib/drills/catalog';
+import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lockedDrumFor, lowestRorAfterCrack, type CrackWindowTry, type QuizTry, type StallTry } from '../lib/drills/catalog';
 import { DRY_END_TEMP, landmarks, preheatFor, rateOfRise, simulate } from '../lib/drills/sim';
 import { readFileSync } from 'node:fs';
+import { AIR_LOGS, stepAt } from '../lib/drills/airLogs';
 import { MULTIPLES, STARTS, question } from '../lib/drills/probe';
 import { LAST_POP_SECOND, PEAK_SECOND, popRate, popTimes } from '../lib/drills/crack';
 
@@ -298,6 +299,45 @@ for (const drill of DRILLS) {
     check(atCrack >= t.floor, `dont-stall ${batch} g: back to ${t.heat * 100}% at first crack passes (${atCrack.toFixed(1)})`);
     check(late < t.floor, `dont-stall ${batch} g: back to ${t.heat * 100}% a minute after crack misses (${late.toFixed(1)})`);
   }
+}
+
+{
+  // Airflow: the lesson and quiz draw two real roasts, and quote the logs. The roasts in
+  // lib/drills/air-logs.json must match the source; rerun extract_air_logs.py if not.
+  type Source = { id: string; batchGrams: number; events: { dryEnd: number | null; firstCrack: number; drop: number }; samples: number[][]; controls: number[][] };
+  const source: Source[] = JSON.parse(readFileSync('data/calibration/stratto-roasts.json', 'utf8')).roasts;
+  const byId = new Map(source.map((r) => [r.id, r]));
+  for (const [name, log] of Object.entries(AIR_LOGS)) {
+    const r = byId.get(log.id);
+    const same = !!r && Math.round(r.batchGrams) === log.batch && Math.abs(r.events.firstCrack / 60 - log.events.firstCrack) < 0.01
+      && log.air.every(([m, v]) => stepAt(r.controls.map((c) => [c[0] / 60, c[1]] as [number, number]), m + 0.001) === v)
+      && log.probe.every(([m, t]) => r.samples.some((p) => Math.abs(p[0] / 60 - m) < 0.001 && Math.abs(p[1] - t) < 0.06));
+    check(same, `airflow: the ${name} roast matches the logs (${log.id})`);
+  }
+  const L = AIR_LOGS.lesson, Q = AIR_LOGS.quiz;
+  check(L.power.length === 1 && Q.power.length === 1, `airflow: both roasts hold the burner steady (${L.power[0][1]}%, ${Q.power[0][1]}%)`);
+  check(stepAt(L.air, 1) === 30 && Math.abs(L.air[1][0] - L.events.dryEnd) <= 0.1 && L.air[1][1] === 40, `airflow lesson: "went to 40% as drying ended" (${clock(L.air[1][0])} vs ${clock(L.events.dryEnd)})`);
+  check(Math.abs(L.air[2][0] - L.events.firstCrack) <= 0.1 && stepAt(L.air, L.events.drop) === 50, `airflow lesson: another step at first crack, 50% at the drop`);
+  check(Math.abs(Q.air[1][0] - Q.events.dryEnd) <= 0.15 && Math.abs(Q.air[2][0] - Q.events.firstCrack) <= 0.1 && stepAt(Q.air, Q.events.drop) === 60 && Q.events.drop - Q.air[3][0] < 0.5,
+    `airflow quiz: first step as drying ended, second at first crack, 60% "just before the drop"`);
+
+  // The logs' claims.
+  let marked = 0, nearDry = 0, nearCrack = 0, at50 = 0, at60 = 0;
+  for (const r of source) {
+    const ups = r.controls.filter((c, i) => i > 0 && c[1] > r.controls[i - 1][1] && c[0] > 30).map((c) => c[0]);
+    if (r.events.dryEnd && ups.length) { marked++; if (Math.abs(ups[0] - r.events.dryEnd) <= 30) nearDry++; }
+    if (ups.some((u) => Math.abs(u - r.events.firstCrack) <= 60)) nearCrack++;
+    const final = r.controls[r.controls.length - 1][1];
+    if (final === 50) at50++;
+    if (final === 60) at60++;
+  }
+  check(marked === 53 && nearDry === 38, `airflow: "38 of the 53 roasts that marked drying end" stepped up within 30 s of it (${nearDry} of ${marked})`);
+  check(nearCrack === 35, `airflow: "35 of the 55 roasts raised air within a minute of first crack" (${nearCrack})`);
+  check(at50 === 39 && at60 === 12, `airflow: "39 of the 55" ended at 50%, "another 12" at 60% (${at50}, ${at60})`);
+
+  // The quiz: every question has four different options, and its right one is first in the catalog.
+  const t = drillById('airflow')!.try as QuizTry;
+  check(t.questions.every((q) => q.options.length === 4 && new Set(q.options).size === 4), `airflow quiz: ${t.questions.length} questions, each with four different options`);
 }
 
 {
