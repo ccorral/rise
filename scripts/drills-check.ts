@@ -5,6 +5,7 @@
 import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lowestRorAfterCrack, type CrackWindowTry, type StallTry } from '../lib/drills/catalog';
 import { DRY_END_TEMP, landmarks, preheatFor, rateOfRise, simulate } from '../lib/drills/sim';
 import { readFileSync } from 'node:fs';
+import { MULTIPLES, STARTS, question } from '../lib/drills/probe';
 import { LAST_POP_SECOND, PEAK_SECOND, popRate, popTimes } from '../lib/drills/crack';
 
 let failures = 0;
@@ -164,6 +165,50 @@ for (const drill of DRILLS) {
   const beats = drillById('hear-first-crack')!.beats;
   check(beats[1].sound!.from + beats[1].sound!.seconds / 2 >= 30 && beats[1].sound!.from <= 45, 'hear-first-crack: "Then it rolls" plays the peak');
   check(beats[3].sound!.from >= city, '"Nearly stopped: that’s City" plays from City on');
+}
+
+{
+  // Probe lag: the lesson's numbers, and the "probe + half the rate" rule the exercise asks for.
+  const drill = drillById('probe-lag')!;
+  const run = runsFor(drill).main[0], m = landmarks(run);
+  const gap = (p: { temp: number; bean: number }) => p.bean - p.temp;
+  check(Math.round(m.charge.bean) <= 80 && m.charge.temp > 300, `probe-lag: at charge the beans are at room temperature and the probe reads the drum (${Math.round(m.charge.bean)}°F, ${Math.round(m.charge.temp)}°F)`);
+  check(Math.abs(gap(m.turning)) < 1.5, `probe-lag: "the turning point is where they meet" (gap ${gap(m.turning).toFixed(1)}°F)`);
+  check(gap(m.rorPeak) > 25 && gap(m.rorPeak) < 30, `probe-lag: at the peak "over 25°F" (${gap(m.rorPeak).toFixed(1)})`);
+  check(Math.abs(gap(m.crack) - 5) <= 1 && Math.round(m.crack.bean) >= 392 && Math.round(m.crack.bean) <= 394, `probe-lag: at first crack "about 5°F", beans "near 393" (${gap(m.crack).toFixed(1)}, ${Math.round(m.crack.bean)})`);
+  check(Math.round(m.dryEnd.temp) === 338 && Math.round(rateOfRise(run.points, m.dryEnd.minute)) === 16 && Math.abs(m.dryEnd.bean - 347) < 1, `probe-lag: "338 + 16 ÷ 2 ≈ 347" when drying ends (${m.dryEnd.temp.toFixed(1)}, ${rateOfRise(run.points, m.dryEnd.minute).toFixed(1)}, ${m.dryEnd.bean.toFixed(1)})`);
+  // "About 40 seconds" behind: how long the probe takes to reach where the beans are now.
+  const behind = (minute: number) => {
+    const b = run.points[Math.round(minute * 60)].bean;
+    return (run.points.find((p) => p.minute > minute && p.temp >= b)!.minute - minute) * 60;
+  };
+  const lags = [m.rorPeak, m.dryEnd, m.crack].map((p) => behind(p.minute));
+  check(lags.every((s) => s >= 33 && s <= 47), `probe-lag: the probe is "about 40 seconds" behind (${lags.map((s) => s.toFixed(0)).join(', ')} s)`);
+
+  // Every possible pause in the exercise: the rule's answer is the nearest to the beans, by a clear
+  // margin, at every batch size.
+  const t = drill.try;
+  // Every run of four choices holds the rule, and the right answer lands in every position.
+  check(STARTS.every((st) => MULTIPLES.slice(st, st + 4).includes(0.5)) && new Set(STARTS.map((st) => MULTIPLES.slice(st, st + 4).indexOf(0.5))).size === 4, 'probe-lag: the right answer can be in any of the four positions');
+  if (t.kind === 'probe') {
+    for (const batch of [t.batch.min, t.batch.first, t.batch.max]) {
+      const r = simulate({ batch, preheat: preheatFor(batch, t.heat, 9), heat: () => t.heat }, 2.2);
+      const marks = landmarks(r);
+      let ok = true, worst = 0, pauses = 0, closest = Infinity;
+      for (let minute = marks.rorPeak.minute + 0.4; minute <= marks.crack.minute; minute += 1 / 60) {
+        if (rateOfRise(r.points, minute) < 8) continue;
+        pauses++;
+        for (const start of STARTS) {
+          const q = question(r, minute, start);
+          const rule = q.multiples.indexOf(0.5);
+          if (rule < 0 || q.right !== rule) ok = false;
+          worst = Math.max(worst, Math.abs(q.options[rule] - q.bean));
+          closest = Math.min(closest, ...q.options.filter((_, i) => i !== rule).map((o) => Math.abs(o - q.bean)));
+        }
+      }
+      check(ok && pauses > 4 * 60 && worst <= 2 && closest >= 3, `probe-lag ${batch} g: "probe + half the rate" is the answer at every pause (${(pauses / 60).toFixed(1)} min of pauses, off by ≤ ${worst}°F, others ≥ ${closest}°F away)`);
+    }
+  }
 }
 
 {

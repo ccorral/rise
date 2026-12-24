@@ -74,6 +74,15 @@ export type StallTry = {
   batch: { first: number; min: number; max: number };
 };
 
+// Watch a roast that pauses a few times; at each pause, estimate how hot the beans really are
+// from the probe reading and the rate of rise.
+export type ProbeTry = {
+  kind: 'probe';
+  stops: number;
+  heat: number; // steady heat; the drum is set so the batch cracks near 9:00
+  batch: { first: number; min: number; max: number };
+};
+
 // Listen to a roast with the numbers hidden, and press at the first pop of first crack.
 export type ListenTry = {
   kind: 'listen';
@@ -86,10 +95,10 @@ export type Drill = {
   concept: ConceptId;
   title: string;
   summary: string;
-  headline: 'crack' | 'development' | 'landmark' | 'ror';
+  headline: 'crack' | 'development' | 'landmark' | 'ror' | 'probe';
   target: (first: Run) => Window; // the band drawn in the lesson
   beats: Beat[];
-  try: CrackWindowTry | DropTry | PhasesTry | ListenTry | StallTry;
+  try: CrackWindowTry | DropTry | PhasesTry | ListenTry | StallTry | ProbeTry;
 };
 
 const steady = (heat: number) => () => heat;
@@ -143,6 +152,16 @@ const rorSettings = (run: Run): Setting[] => {
     { label: 'Drying ends', value: at(m.dryEnd), unit: '°F/min' },
     { label: 'First crack', value: at(m.crack), unit: '°F/min' },
     { label: 'Drop', value: at(m.drop), unit: '°F/min' },
+  ];
+};
+
+// For the probe lag lesson: what the probe reads, where the beans are, and the rate, at a landmark.
+const probeSettings = (focus: Landmark) => (run: Run): Setting[] => {
+  const p = landmarks(run)[focus];
+  return [
+    { label: 'Probe', value: Math.round(p.temp), unit: '°F' },
+    { label: 'Beans', value: Math.round(p.bean), unit: '°F' },
+    { label: 'Rising', value: focus === 'charge' || focus === 'turning' ? '–' : Math.round(rateOfRise(run.points, p.minute)), unit: focus === 'charge' || focus === 'turning' ? undefined : '°F/min' },
   ];
 };
 
@@ -289,6 +308,42 @@ export const DRILLS: Drill[] = [
       rorTarget: 8,
       referenceHeat: 0.9,
     },
+  },
+  {
+    id: 'probe-lag',
+    concept: 'reading',
+    title: 'Probe lag',
+    summary: 'The probe reads behind the beans. Learn how far, and how to read through it.',
+    headline: 'probe',
+    target: () => CRACK_TARGET,
+    beats: [
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: probeSettings('charge'), band: null, focus: 'charge',
+        title: 'At charge, the probe reads the drum',
+        body: 'The beans go in at room temperature. The probe is still hot from the drum, so it starts high and falls toward them.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: probeSettings('turning'), band: null, focus: 'turning',
+        title: 'The turning point is where they meet',
+        body: 'The beans heat up from the moment they go in. The probe falls until it reaches them, then climbs with them.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: probeSettings('rorPeak'), band: null, focus: 'rorPeak',
+        title: 'Then it runs behind',
+        body: 'The probe takes about 40 seconds to catch up. While the beans climb fast, that’s over 25°F.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: probeSettings('crack'), band: null, focus: 'crack',
+        title: 'Closer by first crack',
+        body: 'Still 40 seconds behind, but the climb has slowed, so it’s only about 5°F. At 388°F on the probe, the beans are near 393.',
+      },
+      {
+        setup: ROR_ROAST, dropAfter: 2.2, settings: probeSettings('dryEnd'), band: null, focus: 'dryEnd',
+        title: 'Add half the rate',
+        body: 'Beans ≈ probe + half the rate of rise. When drying ends: 338 + 16 ÷ 2 ≈ 347°F. Real probes vary, so treat it as a guide.',
+      },
+    ],
+    try: { kind: 'probe', stops: 5, heat: 0.9, batch: { first: 500, min: 400, max: 650 } },
   },
   {
     id: 'running-late',

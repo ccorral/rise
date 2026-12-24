@@ -137,8 +137,9 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   // A 'landmark' drill: the headline and a marker glide from one step's landmark to the next.
   const isLandmark = drill.headline === 'landmark';
   const isRor = drill.headline === 'ror';
+  const isProbe = drill.headline === 'probe';
   const focusPoint = (i: number) => landmarks(runs.main[i])[beats[i].focus ?? 'drop'];
-  const focus = isLandmark || isRor ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
+  const focus = isLandmark || isRor || isProbe ? { minute: lerp(focusPoint(from).minute, focusPoint(to).minute, k), temp: lerp(focusPoint(from).temp, focusPoint(to).temp, k) } : null;
   // A 'ror' drill: the rate of rise at the focus, and its curve, glide between steps too.
   // At the turning point a trailing window still reads the fall after charge, so it shows as zero
   // there; elsewhere a falling temperature shows as a negative rate.
@@ -150,6 +151,14 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
   const rorOf = (run: Run) => rorCurve(run.points, run.turning.minute, run.points[run.points.length - 1].minute);
   const rorLine = isRor ? morphPoints(rorOf(runs.main[from]), rorOf(runs.main[to]), k) : [];
   const ror = rorScale(height);
+  // A 'probe' drill: where the beans really are, against what the probe reads.
+  const beanAt = (i: number) => {
+    const p = focusPoint(i);
+    return runs.main[i].points[Math.min(runs.main[i].points.length - 1, Math.round(p.minute * 60))].bean;
+  };
+  const beanFocus = isProbe && focus ? lerp(beanAt(from), beanAt(to), k) : 0;
+  const gap = beanFocus - (focus?.temp ?? 0);
+  const beanLine = isProbe ? morphPoints(runs.main[from].points.map((p) => ({ minute: p.minute, temp: p.bean })), runs.main[to].points.map((p) => ({ minute: p.minute, temp: p.bean })), k) : [];
   const marks = isLandmark ? landmarks(runs.main[0]) : null;
   const phaseSpan = (p: Phase) => marks && (p === 'drying' ? [marks.charge, marks.dryEnd] : p === 'browning' ? [marks.dryEnd, marks.crack] : [marks.crack, marks.drop]);
   const shaded = isLandmark && nearest.phase ? phaseSpan(nearest.phase) : null;
@@ -160,7 +169,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
       <div className="flex w-full flex-1 cursor-grab touch-pan-y select-none flex-col active:cursor-grabbing" {...handlers}>
         <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
           <div>
-            {isRor ? (
+            {isProbe && focus ? (
+              <>
+                <div className="text-6xl font-semibold leading-none tracking-tight">{Math.abs(Math.round(gap))}°F</div>
+                <div className="mt-2 text-lg">{Math.abs(gap) < 1.5 ? 'beans = probe' : gap > 0 ? 'beans ahead' : 'beans behind'}, {LANDMARK_NAMES[nearest.focus ?? 'drop']}</div>
+              </>
+            ) : isRor ? (
               <>
                 <div className="text-6xl font-semibold leading-none tracking-tight">{Math.round(rorValue) < 0 ? '−' : ''}{Math.abs(Math.round(rorValue))}<span className="text-3xl">°F/min</span></div>
                 <div className="mt-2 text-lg">rate of rise, {LANDMARK_NAMES[nearest.focus ?? 'drop']}</div>
@@ -220,7 +234,25 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
               return ghost && beat.compare && o > 0 ? <RorCurve key={`ror-ghost-${i}`} points={rorOf(ghost)} x={x} height={height} label="" opacity={o * 0.35} /> : null;
             })}
             {isRor && <RorCurve points={rorLine} x={x} height={height} />}
-            {isRor && focus
+            {isProbe && (
+              <g>
+                <path d={pointsPath(beanLine, x, y)} fill="none" stroke={INK} strokeWidth={3} strokeDasharray="10 7" strokeLinecap="round" />
+                {beanLine.length > 0 && (() => {
+                  // Label the beans' line where it's clear of the probe's: early, above it.
+                  const at = beanLine[Math.min(beanLine.length - 1, Math.round(2.6 * 60))];
+                  return <text x={x(at.minute) - 4} y={y(at.temp) - 14} fontSize={14} fill={INK} textAnchor="end">beans</text>;
+                })()}
+              </g>
+            )}
+            {isProbe && focus
+              ? (
+                <g>
+                  <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={y(Math.max(200, beanFocus))} stroke={INK} strokeOpacity={0.4} strokeWidth={2} />
+                  <circle cx={x(focus.minute)} cy={y(focus.temp)} r={9} fill={INK} />
+                  {beanFocus >= 200 && <circle cx={x(focus.minute)} cy={y(beanFocus)} r={7} fill={GROUND} stroke={INK} strokeWidth={3} />}
+                </g>
+              )
+              : isRor && focus
               ? (
                 <g>
                   <line x1={x(focus.minute)} x2={x(focus.minute)} y1={y(focus.temp)} y2={ror(Math.max(0, rorValue))} stroke={INK} strokeOpacity={0.3} strokeWidth={2} />
