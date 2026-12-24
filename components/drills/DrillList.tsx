@@ -9,17 +9,17 @@ import { useProgress, type DrillProgress } from '@/lib/drills/progress';
 // Each drill's band takes the bean color from its moment in the roast, so the page
 // browns as you go down, the way the beans do.
 const BAND_TEMPS = [295, 301, 308, 314, 320, 327, 333, 339, 346, 352]; // beanColor tops out at 352°F
-const bandColor = (i: number) => beanColor(BAND_TEMPS[i] ?? BAND_TEMPS[BAND_TEMPS.length - 1]);
+export const bandColor = (i: number) => beanColor(BAND_TEMPS[i] ?? BAND_TEMPS[BAND_TEMPS.length - 1]);
 
 // Concept groups, each with the course position of its first drill (for the band colors).
 let position = 0;
-const groups = drillsByConcept().map((group) => {
+export const groups = drillsByConcept().map((group) => {
   const first = position;
   position += group.drills.length;
   return { ...group, first };
 });
 
-function status(p: DrillProgress | undefined, drill: Drill) {
+export function status(p: DrillProgress | undefined, drill: Drill) {
   if (!p || p.tries === 0) return { text: 'Not tried yet', done: false };
   const tries = p.tries === 1 ? '1 try' : `${p.tries} tries`;
   if (p.passed) return { text: `Done. ${tries}`, done: true };
