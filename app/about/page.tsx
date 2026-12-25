@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageSlide } from '@/components/drills/PageSlide';
+import { FeedbackLink } from '@/components/drills/Feedback';
+import { TALLY_FORM_ID } from '@/lib/feedback';
 
 export const metadata: Metadata = { title: 'About & sources · Rise' };
 
@@ -45,6 +47,17 @@ export default function About() {
               Prof. Steven Abbott’s free <a className={A} href="https://www.stevenabbott.co.uk/practical-mechanical/Coffee-Roasting.php">coffee roasting simulator</a> showed that a simple model can teach a lot about a roast. Rise’s model is its own, but the idea owes a debt to his.
             </p>
           </Section>
+
+          {TALLY_FORM_ID && (
+            <Section title="Feedback & ideas">
+              <p>Rise is early, and it gets better with your help: what was unclear, what didn’t match your roaster, and what you’d like to learn next.</p>
+              <p className="flex flex-wrap gap-x-6 gap-y-2">
+                <FeedbackLink kind="feedback" page="about" className={A}>Send feedback</FeedbackLink>
+                <FeedbackLink kind="suggestion" page="about" className={A}>Suggest a drill or idea</FeedbackLink>
+              </p>
+              <p className="text-base opacity-80">Responses go to a form hosted by Tally (tally.so), not to Rise. An email address is optional, and only needed if you’d like a reply.</p>
+            </Section>
+          )}
 
           <Section title="Further reading">
             <p>Rise covers reading and steering a roast. For the craft around it, from green coffee to tasting, roasters often recommend Scott Rao’s <i>The Coffee Roaster’s Companion</i>.</p>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { INK, beanColor, clock } from './chart';
 import { DrillTitle } from './DrillTitle';
+import { FeedbackLink } from './Feedback';
 import { DRILLS, drillsByConcept, type Drill } from '@/lib/drills/catalog';
 import { useProgress, type DrillProgress, type Progress } from '@/lib/drills/progress';
 
@@ -152,7 +153,11 @@ export function DrillList() {
         </div>
 
         <footer className="mx-auto max-w-xl px-6 pb-12 pt-8 md:max-w-none md:pt-0">
-          <Link href="/about" transitionTypes={['nav-forward']} className="text-base underline decoration-2 underline-offset-2 opacity-80">About & sources</Link>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-base opacity-80">
+            <Link href="/about" transitionTypes={['nav-forward']} className="underline decoration-2 underline-offset-2">About & sources</Link>
+            <FeedbackLink kind="feedback" page="home" className="underline decoration-2 underline-offset-2">Send feedback</FeedbackLink>
+            <FeedbackLink kind="suggestion" page="home" className="underline decoration-2 underline-offset-2">Suggest a drill or idea</FeedbackLink>
+          </div>
         </footer>
       </div>
     </main>

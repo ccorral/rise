@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { AirTrack, INK, Mark, MinuteTicks, beanColor, pointsPath, roastScale, useChartSize } from './chart';
 import { DrillTitle } from './DrillTitle';
+import { RateDrill } from './Feedback';
 import { NavButton } from './Slider';
 import { probeAt } from '@/lib/drills/airLogs';
 import type { Drill, QuizTry } from '@/lib/drills/catalog';
@@ -107,6 +108,7 @@ export function TryQuiz({ drill, onLesson, onHome }: { drill: Drill & { try: Qui
         </div>
       )}
 
+      {stage === 'done' && <RateDrill drillId={drill.id} />}
       {stage !== 'asking' && (
         <nav aria-label="Drill" className="mx-auto flex w-full max-w-xl items-center justify-between gap-2 px-6 pb-6 pt-3">
           {stage === 'ready' && (

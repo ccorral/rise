@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CrackAudio } from './crackAudio';
 import { Bean, INK, Mark, MinuteTicks, beanColor, clock, pointsPath, roastScale, useChartSize } from './chart';
 import { DrillTitle } from './DrillTitle';
+import { RateDrill } from './Feedback';
 import { NavButton } from './Slider';
 import type { Drill, ListenTry } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
@@ -158,6 +159,7 @@ export function TryListen({ drill, onLesson, onHome }: { drill: Drill & { try: L
         <p className="mt-3 max-w-[42ch] text-lg leading-snug">{body}</p>
       </div>
 
+      {stage === 'done' && <RateDrill drillId={drill.id} />}
       <nav aria-label="Drill" className="mx-auto flex w-full max-w-xl items-center justify-between gap-2 px-6 pb-6">
         {stage === 'ready' && (
           <>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bean, INK, Mark, MinuteTicks, RorCurve, TargetBand, beanColor, clock, pointsPath, roastScale, rorScale, useChartSize } from './chart';
 import { DrillTitle } from './DrillTitle';
+import { RateDrill } from './Feedback';
 import { NavButton, Slider } from './Slider';
 import { lockedDrumFor, type CrackWindowTry, type Drill } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
@@ -186,6 +187,7 @@ export function TryCrackWindow({ drill, onLesson, onHome }: { drill: Drill & { t
         <p className="mt-3 max-w-[42ch] text-lg leading-snug">{body}</p>
       </div>
 
+      {phase === 'done' && <RateDrill drillId={drill.id} />}
       <nav aria-label="Drill" className="mx-auto flex w-full max-w-xl items-center justify-between gap-2 px-6 pb-6">
         {phase === 'ready' && (
           <>
