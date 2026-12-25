@@ -22,7 +22,10 @@ export type Event =
 export function track({ name, ...properties }: Event) {
   if (!analyticsOn) return;
   try {
-    posthog.capture(name, properties);
+    // Sent at once rather than batched: with nothing kept in browser storage, a batch still
+    // waiting when the page closes or the phone switches apps would be lost. Rise sends only a
+    // few events a visit, so there's nothing to save by batching.
+    posthog.capture(name, properties, { send_instantly: true });
   } catch {
     // Analytics must never break a drill.
   }
