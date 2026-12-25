@@ -35,8 +35,8 @@ const share = (development: number, crack: number) => `That’s ${Math.round((de
 
 function verdict(development: number, crack: number, t: DropTry, droppedForYou: boolean) {
   if (droppedForYou) return { title: 'Way too long', body: `The roast ran ${clock(development)} past first crack, so it was dropped for you. Aim for ${clock(t.development.from)} to ${clock(t.development.to)}.` };
-  if (development < t.development.from) return { title: 'Too soon', body: `You dropped ${clock(development)} after first crack, ${seconds(t.development.from - development)} early, so it would taste grassy and sour. ${share(development, crack)}` };
-  if (development > t.development.to) return { title: 'Too long', body: `You dropped ${clock(development)} after first crack, ${seconds(development - t.development.to)} late, so the bright flavors would start to fade. ${share(development, crack)}` };
+  if (development < t.development.from) return { title: 'Too soon', body: `You dropped ${clock(development)} after first crack, ${seconds(t.development.from - development)} early for this roast, so it could taste grassy and sour. ${share(development, crack)}` };
+  if (development > t.development.to) return { title: 'Too long', body: `You dropped ${clock(development)} after first crack, ${seconds(development - t.development.to)} late for this roast, so the bright flavors would start to fade. ${share(development, crack)}` };
   return { title: 'Nicely developed', body: `You dropped ${clock(development)} after first crack, inside the window. ${share(development, crack)}` };
 }
 

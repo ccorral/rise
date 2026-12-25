@@ -142,7 +142,13 @@ for (const drill of DRILLS) {
   const dev = main.map((r) => r.points[r.points.length - 1].minute - (r.crack ?? 0));
   check(levelFor(dev[1], ROAST_LEVELS) === 'City', `roast-levels step 2 drops at City (${clock(dev[1])})`);
   check(levelFor(dev[2], ROAST_LEVELS) === 'City+', `roast-levels step 3 drops at City+ (${clock(dev[2])})`);
+  check(levelFor(dev[3], ROAST_LEVELS) === 'lighter than City', `roast-levels step 4 ("Lighter is a style too") drops before City (${clock(dev[3])})`);
   check(main.every((r) => inWindow(r.crack)), 'roast-levels: the lesson roast cracks on target');
+  // "Our roast data ... has few lighter roasts": under a tenth of the logs dropped before City.
+  const logged = (JSON.parse(readFileSync('data/calibration/stratto-roasts.json', 'utf8')).roasts as { events: { firstCrack: number; drop: number } }[])
+    .map((r) => (r.events.drop - r.events.firstCrack) / 60);
+  const lighter = logged.filter((d) => d < ROAST_LEVELS[0].development.from).length;
+  check(lighter > 0 && lighter / logged.length < 0.1, `roast-levels: "few lighter roasts" in the logs (${lighter} of ${logged.length} before City)`);
 }
 
 {

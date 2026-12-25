@@ -605,8 +605,8 @@ export const DRILLS: Drill[] = [
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 0.75,
         settings: dropSettings,
-        title: 'Drop too soon and it tastes raw',
-        body: 'Cut it short and the coffee can taste grassy and sour.',
+        title: 'Too soon for this roast',
+        body: 'Stop this one this early and it can taste grassy and sour. Light-roast specialists drop sooner on purpose, but build the whole roast around it.',
       },
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 3.5,
@@ -617,7 +617,7 @@ export const DRILLS: Drill[] = [
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,
         settings: dropSettings,
-        title: 'Aim for 1½ to 2½ minutes',
+        title: 'Here, aim for 1½ to 2½ minutes',
         body: 'That’s where most roasters in our data dropped: about 2¼ minutes after first crack.',
       },
       {
@@ -666,6 +666,12 @@ export const DRILLS: Drill[] = [
         body: 'About 2 to 2½ minutes after. Sweeter and rounder, still bright.',
       },
       {
+        setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 1,
+        settings: dropSettings, band: null,
+        title: 'Lighter is a style too',
+        body: 'Many modern roasters stop sooner than City, for clarity and bright acidity. Done well, the whole roast is built for it, not just an early drop.',
+      },
+      {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.25,
         settings: dropSettings, band: null,
         title: 'Darker is a style',
@@ -675,7 +681,7 @@ export const DRILLS: Drill[] = [
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2.25,
         settings: dropSettings, band: null,
         title: 'You’ll practice City and City+',
-        body: 'Our roast data stops before second crack, so darker levels stay off the chart.',
+        body: 'Our roast data covers these two. It has few lighter roasts and none into second crack, so those stay off the chart.',
       },
     ],
     try: {
