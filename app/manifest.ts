@@ -1,11 +1,11 @@
 import type { MetadataRoute } from 'next';
 
-// Lets Rise be added to a phone's home screen and open full screen, like an app.
+// Lets Test Batch be added to a phone's home screen and open full screen, like an app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Rise: coffee roasting drills',
-    short_name: 'Rise',
-    description: 'Short coffee roasting drills. Watch how a roast goes wrong, then fix it yourself.',
+    name: 'Test Batch: coffee roasting drills',
+    short_name: 'Test Batch',
+    description: 'Practice common roasting scenarios, one short drill at a time.',
     start_url: '/',
     display: 'standalone',
     background_color: '#a8ba7c',
