@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { track } from '@/lib/analytics';
 
 // Progress is kept on this device only (localStorage), so there are no accounts.
 export type DrillProgress = {
@@ -59,6 +60,7 @@ export function recordTry(drillId: string, offBySeconds: number) {
     // Storage can be full or blocked (private browsing); progress then lasts this visit.
   }
   listeners.forEach((l) => l());
+  track({ name: 'try_finished', drill: drillId, passed: offBy === 0, tries: before.tries + 1 });
 }
 
 export function useProgress(): Progress {

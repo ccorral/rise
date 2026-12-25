@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { startTransition, useState, ViewTransition } from 'react';
+import { startTransition, useEffect, useState, ViewTransition } from 'react';
+import { track } from '@/lib/analytics';
 import { Lesson } from './Lesson';
 import { TryCrackWindow } from './TryCrackWindow';
 import { TryDrop } from './TryDrop';
@@ -20,7 +21,11 @@ export function DrillPlayer({ id }: { id: string }) {
   // Going back to the list slides the other way from opening a drill (see PageSlide).
   const home = () => router.push('/', { transitionTypes: ['nav-back'] });
   // Switching between the lesson and your turn is a transition, so the screens crossfade.
-  const setMode = (next: 'watch' | 'try') => startTransition(() => setModeNow(next));
+  const setMode = (next: 'watch' | 'try') => {
+    if (next === 'try' && mode === 'watch') track({ name: 'lesson_finished', drill: id });
+    startTransition(() => setModeNow(next));
+  };
+  useEffect(() => track({ name: 'drill_opened', drill: id }), [id]);
   return (
     <ViewTransition key={mode} enter="auto" exit="auto" default="none">
       <div>{screen(drill, mode, setMode, home)}</div>

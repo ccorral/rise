@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PageSlide } from '@/components/drills/PageSlide';
 import { FeedbackLink } from '@/components/drills/Feedback';
 import { TALLY_FORM_ID } from '@/lib/feedback';
+import { analyticsOn } from '@/lib/analytics';
 
 export const metadata: Metadata = { title: 'About & sources · Rise' };
 
@@ -58,6 +59,17 @@ export default function About() {
               <p className="text-base opacity-80">Responses go to a form hosted by Tally (tally.so), not to Rise. An email address is optional, and only needed if you’d like a reply.</p>
             </Section>
           )}
+
+          <Section title="Privacy">
+            <p>Your progress stays on this device. There are no accounts.</p>
+            {analyticsOn && (
+              <p>
+                To see which drills help and which confuse, Rise counts anonymous events with{' '}
+                <a className={A} href="https://posthog.com">PostHog</a>: drills opened, finished and passed, and the 👍 or 👎 after each one.
+                No cookies, nothing stored in your browser, and no names or emails. Each visit counts as a new, anonymous visitor.
+              </p>
+            )}
+          </Section>
 
           <Section title="Further reading">
             <p>Rise covers reading and steering a roast. For the craft around it, from green coffee to tasting, roasters often recommend Scott Rao’s <i>The Coffee Roaster’s Companion</i>.</p>
