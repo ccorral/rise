@@ -97,6 +97,11 @@ export function DrillList() {
           <div>
             <h1 className="text-5xl font-semibold leading-none tracking-tight md:text-7xl">Rise</h1>
             <p className="mt-3 max-w-[36ch] text-lg leading-snug md:text-xl">Short roasting drills. Watch how a roast goes wrong, then fix it yourself.</p>
+            {/* Sets expectations for early visitors, and asks them in. */}
+            <p className="mt-2 max-w-[44ch] text-base leading-snug opacity-80">
+              Early version, built on real roasts from one machine.{' '}
+              <FeedbackLink kind="feedback" page="home-note" className="underline decoration-2 underline-offset-2">Tell us what you think</FeedbackLink>
+            </p>
           </div>
           <div className="mt-5 md:mt-0 md:w-80 md:shrink-0">
             <RoastBar progress={progress} />
