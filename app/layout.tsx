@@ -12,12 +12,12 @@ const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: 'RoastCoach: coffee roasting drills',
+  title: 'Roastwise: coffee roasting drills',
   description: DESCRIPTION,
-  applicationName: 'RoastCoach',
-  openGraph: { type: 'website', siteName: 'RoastCoach', title: 'RoastCoach: coffee roasting drills', description: DESCRIPTION, url: '/' },
-  twitter: { card: 'summary_large_image', title: 'RoastCoach: coffee roasting drills', description: DESCRIPTION },
-  appleWebApp: { capable: true, title: 'RoastCoach', statusBarStyle: 'default' },
+  applicationName: 'Roastwise',
+  openGraph: { type: 'website', siteName: 'Roastwise', title: 'Roastwise: coffee roasting drills', description: DESCRIPTION, url: '/' },
+  twitter: { card: 'summary_large_image', title: 'Roastwise: coffee roasting drills', description: DESCRIPTION },
+  appleWebApp: { capable: true, title: 'Roastwise', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = { themeColor: '#dec462' };

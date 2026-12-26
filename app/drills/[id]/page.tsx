@@ -13,7 +13,7 @@ export function generateStaticParams() {
 export async function generateMetadata(props: PageProps<'/drills/[id]'>): Promise<Metadata> {
   const { id } = await props.params;
   const drill = drillById(id);
-  return drill ? { title: `${drill.title} | RoastCoach`, description: drill.summary } : {};
+  return drill ? { title: `${drill.title} | Roastwise`, description: drill.summary } : {};
 }
 
 export default async function DrillPage(props: PageProps<'/drills/[id]'>) {

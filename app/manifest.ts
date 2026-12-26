@@ -1,10 +1,10 @@
 import type { MetadataRoute } from 'next';
 
-// Lets RoastCoach be added to a phone's home screen and open full screen, like an app.
+// Lets Roastwise be added to a phone's home screen and open full screen, like an app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'RoastCoach: coffee roasting drills',
-    short_name: 'RoastCoach',
+    name: 'Roastwise: coffee roasting drills',
+    short_name: 'Roastwise',
     description: 'Practice common roasting scenarios, one short drill at a time.',
     start_url: '/',
     display: 'standalone',

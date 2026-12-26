@@ -95,7 +95,7 @@ export function DrillList() {
       <div className="md:mx-auto md:max-w-6xl">
         <header className="mx-auto max-w-xl px-6 pb-6 pt-8 md:flex md:max-w-none md:items-end md:justify-between md:gap-10 md:pb-8 md:pt-12">
           <div>
-            <h1 className="text-5xl font-semibold leading-none tracking-tight md:text-7xl">RoastCoach</h1>
+            <h1 className="text-5xl font-semibold leading-none tracking-tight md:text-7xl">Roastwise</h1>
             <p className="mt-3 max-w-[36ch] text-lg leading-snug md:text-xl">Practice common roasting scenarios, one short drill at a time.</p>
             {/* Sets expectations for early visitors, and asks them in. */}
             <p className="mt-2 max-w-[44ch] text-base leading-snug opacity-80">
