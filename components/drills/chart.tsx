@@ -13,10 +13,10 @@ export const clock = (minute: number) => {
 
 // Bean color by temperature. All stops are light enough for dark ink.
 const COLORS: [number, [number, number, number]][] = [
-  [295, [168, 186, 124]],
-  [318, [222, 196, 98]],
-  [332, [221, 170, 84]],
-  [352, [199, 137, 76]],
+  [295, [244, 236, 220]],
+  [318, [239, 219, 178]],
+  [332, [226, 184, 132]],
+  [352, [205, 150, 104]],
 ];
 
 export function beanColor(temp: number): string {

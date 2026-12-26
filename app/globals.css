@@ -2,7 +2,7 @@
 
 /* Every screen paints its own bean-colored ground; this covers overscroll and the edges. */
 body {
-  background: #dec462;
+  background: #f4ecdc;
   color: #231c10;
 }
 

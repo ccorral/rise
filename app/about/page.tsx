@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'About & sources · Roastwise' };
 
 // The home screen's ink and green-bean ground (INK and beanColor(295) in chart.tsx, a client module).
 const INK = '#231c10';
-const GROUND = 'rgb(168 186 124)';
+const GROUND = 'rgb(244 236 220)';
 const A = 'underline decoration-2 underline-offset-2';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

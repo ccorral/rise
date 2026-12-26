@@ -31,7 +31,7 @@ export default async function Image() {
       <div
         style={{
           width: '100%', height: '100%', display: 'flex', color: INK, fontFamily: 'Familjen',
-          backgroundImage: 'linear-gradient(90deg, rgb(168 186 124) 0%, rgb(222 196 98) 55%, rgb(214 150 82) 100%)',
+          backgroundImage: 'linear-gradient(90deg, rgb(244 236 220) 0%, rgb(239 219 178) 55%, rgb(205 150 104) 100%)',
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 600, padding: '0 0 0 72px' }}>
@@ -48,7 +48,7 @@ export default async function Image() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
             <path d={curve} fill="none" stroke={INK} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
-            {run.crack !== null && <circle cx={x(run.crack)} cy={y(CRACK_TEMP)} r={13} fill="rgb(222 196 98)" stroke={INK} strokeWidth={6} />}
+            {run.crack !== null && <circle cx={x(run.crack)} cy={y(CRACK_TEMP)} r={13} fill="rgb(239 219 178)" stroke={INK} strokeWidth={6} />}
             <circle cx={x(end.minute)} cy={y(end.temp)} r={14} fill={INK} />
           </svg>
         </div>

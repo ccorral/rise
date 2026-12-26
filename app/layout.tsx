@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Roastwise', statusBarStyle: 'default' },
 };
 
-export const viewport: Viewport = { themeColor: '#dec462' };
+export const viewport: Viewport = { themeColor: '#f4ecdc' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
