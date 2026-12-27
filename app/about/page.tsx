@@ -30,8 +30,13 @@ export default function About() {
           <h1 className="text-5xl font-semibold leading-none tracking-tight">About & sources</h1>
 
           <Section title="How the roasts work">
-            <p>The curves in Roastwise come from a small heat model of a drum roaster, written for it and fitted to the 55 real roasts below. It runs on your phone as you roast.</p>
+            <p>The curves in Roastwise come from a small heat model of a drum roaster, written for it and fitted to the 55 real roasts below. It runs right in your browser.</p>
             <p>The model is a simplification. Where a lesson gives its estimate, such as how long heat takes to act or how far the beans run ahead of the probe, it says so. Your roaster will differ.</p>
+          </Section>
+
+          <Section title="Roast safely">
+            <p>Roastwise is an educational simulation, not instructions for your roaster. Its timings and temperatures come from one machine and may not suit yours.</p>
+            <p>Real roasting involves high heat, smoke and the risk of fire. Follow your roaster’s manual and safety guidance, keep the roast attended, and roast with good ventilation.</p>
           </Section>
 
           <Section title="Roast data">

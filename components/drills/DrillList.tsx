@@ -163,6 +163,9 @@ export function DrillList() {
             <FeedbackLink kind="feedback" page="home" className="underline decoration-2 underline-offset-2">Send feedback</FeedbackLink>
             <FeedbackLink kind="suggestion" page="home" className="underline decoration-2 underline-offset-2">Suggest a drill or idea</FeedbackLink>
           </div>
+          <p className="mt-4 max-w-[60ch] text-sm leading-snug opacity-70">
+            An educational simulation, not instructions for your roaster. Follow your roaster’s manual and safety guidance.
+          </p>
         </footer>
       </div>
     </main>
