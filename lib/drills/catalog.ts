@@ -341,7 +341,7 @@ export const DRILLS: Drill[] = [
       {
         setup: ROR_ROAST, dropAfter: 2.2, settings: rorSettings, band: null, focus: 'drop',
         title: 'A rising rate is a warning',
-        body: 'A late climb means the roast is speeding up when it should ease off. 8 of our 55 roasts did.',
+        body: 'A late climb means the roast is speeding up when it should ease off. It happens in real roasts too.',
       },
     ],
     try: {
@@ -542,11 +542,11 @@ export const DRILLS: Drill[] = [
       logStep(LESSON_LOG, 0.75, 'Air runs through the whole roast',
         'A fan pulls hot air through the drum. It carries heat to the beans and smoke out. This logged roast started at 30%.'),
       logStep(LESSON_LOG, LESSON_LOG.air[1][0] + 0.1, 'Up a step as drying ends',
-        'Here it went to 40% as drying ended, with the burner left alone. In 38 of the 53 roasts that marked drying end, the first step came within 30 seconds of it.'),
+        'Here it went to 40% as drying ended, with the burner left alone. In most of the logged roasts, the first step came right around then.'),
       logStep(LESSON_LOG, LESSON_LOG.events.firstCrack + 0.15, 'And again at first crack',
-        'Cracking beans give off smoke and chaff, and more air clears them out. 35 of the 55 roasts raised air within a minute of first crack.'),
+        'Cracking beans give off smoke and chaff, and more air clears them out. Most of the logged roasts raised the air within a minute of first crack.'),
       logStep(LESSON_LOG, LESSON_LOG.events.drop, 'Most finished at 50%',
-        'This one did, like 39 of the 55 roasts. Another 12 went on to 60% near the end.'),
+        'This one did, like most roasts in the logs. Some went on to 60% near the end.'),
       logStep(LESSON_LOG, LESSON_LOG.events.drop, 'What it does to the pace depends on the roaster',
         'More air cools some drums and carries more heat in others. Change only the air, then watch the rate of rise.'),
     ],
@@ -564,7 +564,7 @@ export const DRILLS: Drill[] = [
         {
           prompt: 'What was the air at the drop?',
           options: [`${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}%`, '50%', '40%', '30%'],
-          right: `It went to ${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}% at ${clock(QUIZ_LOG.air[3][0])}, just before the drop. 12 of the 55 roasts ended at 60%.`,
+          right: `It went to ${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}% at ${clock(QUIZ_LOG.air[3][0])}, just before the drop. Some roasts in the logs ended at 60% too.`,
           wrong: `It went to ${stepAt(QUIZ_LOG.air, QUIZ_LOG.events.drop)}% at ${clock(QUIZ_LOG.air[3][0])}, just before the drop at ${clock(QUIZ_LOG.events.drop)}.`,
         },
         {
@@ -618,7 +618,7 @@ export const DRILLS: Drill[] = [
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,
         settings: dropSettings,
         title: 'Here, aim for 1½ to 2½ minutes',
-        body: 'That’s where most roasters in our data dropped: about 2¼ minutes after first crack.',
+        body: 'That’s where most roasts in the logs dropped: about 2¼ minutes after first crack.',
       },
       {
         setup: { batch: 500, preheat: 390, heat: steady(0.75) }, dropAfter: 2,
@@ -725,7 +725,7 @@ export const DRILLS: Drill[] = [
       {
         setup: { ...ROR_ROAST, heat: heatAround([[0, 0.75]]) }, dropAfter: STALL_DROP, settings: stallSettings('90% → 75%'), band: null, focus: 'drop',
         title: 'Ease off, don’t cut',
-        body: 'Our 55 logged roasts kept the burner at 70% or more, and none stalled. 53 still rose 2°F a minute or more at the drop.',
+        body: 'The logged roasts kept the burner at 70% or more, and none stalled. Nearly all still rose 2°F a minute or more at the drop.',
       },
     ],
     try: { kind: 'stall', heat: 0.9, cutTo: 0.3, cutBefore: 0.5, dropAfter: STALL_DROP, floor: 2, batch: { first: 500, min: 450, max: 550 } },

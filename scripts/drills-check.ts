@@ -277,7 +277,7 @@ for (const drill of DRILLS) {
   check(lowestRorAfterCrack(main[3]) >= 3.5 && Math.abs(lowestRorAfterCrack(compare[3]!) - 1) <= 0.6, `dont-stall: back to 90% at crack holds, a minute later "sinks to about 1" (${lowestRorAfterCrack(main[3]).toFixed(1)}, ${lowestRorAfterCrack(compare[3]!).toFixed(1)})`);
   check(lowestRorAfterCrack(main[4]) >= 2, `dont-stall: easing to 75% keeps the rate above 2 (${lowestRorAfterCrack(main[4]).toFixed(1)})`);
 
-  // "Our 55 logged roasts kept the burner at 70% or more, and none stalled. 53 still rose 2°F a minute or more at the drop."
+  // "The logged roasts kept the burner at 70% or more, and none stalled. Nearly all still rose 2°F a minute or more at the drop."
   type Logged = { samples: number[][]; events: { firstCrack: number; drop: number }; controls: number[][] };
   const roasts: Logged[] = JSON.parse(readFileSync('data/calibration/stratto-roasts.json', 'utf8')).roasts;
   const logRor = (r: Logged, second: number) => rateOfRise(r.samples.map(([t, temp]) => ({ minute: t / 60, temp })), second / 60);
@@ -289,7 +289,7 @@ for (const drill of DRILLS) {
     if (low <= 0) stalled++;
     if (logRor(r, r.events.drop) >= 2) rising++;
   }
-  check(roasts.length === 55 && lowestPower >= 70 && stalled === 0 && rising === 53, `dont-stall: the logs' claim (${roasts.length} roasts, burner ≥ ${lowestPower}%, ${stalled} stalled, ${rising} at 2°F/min or more at the drop)`);
+  check(lowestPower >= 70 && stalled === 0 && rising / roasts.length >= 0.9, `dont-stall: the logs' claim (burner ≥ ${lowestPower}%, ${stalled} stalled, "nearly all": ${rising} of ${roasts.length} at 2°F/min or more at the drop)`);
 
   // The exercise: leaving the heat cut stalls; turning it back up at first crack passes; a minute late misses.
   const t: StallTry = drill.try as StallTry;
@@ -337,9 +337,9 @@ for (const drill of DRILLS) {
     if (final === 50) at50++;
     if (final === 60) at60++;
   }
-  check(marked === 53 && nearDry === 38, `airflow: "38 of the 53 roasts that marked drying end" stepped up within 30 s of it (${nearDry} of ${marked})`);
-  check(nearCrack === 35, `airflow: "35 of the 55 roasts raised air within a minute of first crack" (${nearCrack})`);
-  check(at50 === 39 && at60 === 12, `airflow: "39 of the 55" ended at 50%, "another 12" at 60% (${at50}, ${at60})`);
+  check(nearDry / marked > 0.5, `airflow: "most" first stepped up within 30 s of drying end (${nearDry} of ${marked} that marked it)`);
+  check(nearCrack / source.length > 0.5, `airflow: "most" raised air within a minute of first crack (${nearCrack} of ${source.length})`);
+  check(at50 / source.length > 0.5 && at60 / source.length >= 0.1 && at60 / source.length <= 0.5, `airflow: "most" ended at 50%, "some" at 60% (${at50} and ${at60} of ${source.length})`);
 
   // The quiz: every question has four different options, and its right one is first in the catalog.
   const t = drillById('airflow')!.try as QuizTry;
