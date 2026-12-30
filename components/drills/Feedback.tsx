@@ -11,7 +11,8 @@ const LINK = 'underline decoration-2 underline-offset-2';
 // Under a drill's result: was it clear? A tap is recorded on the spot, then offers the feedback
 // form for anyone with more to say. Without analytics, a tap opens the form instead, so the
 // rating isn't lost.
-export function RateDrill({ drillId }: { drillId: string }) {
+// With a note, it asks about the coach’s note instead of the drill.
+export function RateDrill({ drillId, noteId }: { drillId: string; noteId?: string }) {
   const [rated, setRated] = useState<'up' | 'down' | null>(null);
   const formFor = (rating: 'up' | 'down') => feedbackUrl({ kind: 'feedback', page: 'drill', drill: drillId, rating });
   if (!analyticsOn && !formFor('up')) return null;
@@ -31,7 +32,7 @@ export function RateDrill({ drillId }: { drillId: string }) {
   }
 
   const rate = (rating: 'up' | 'down') => {
-    track({ name: 'drill_rated', drill: drillId, rating });
+    track(noteId ? { name: 'note_rated', drill: drillId, note: noteId, rating } : { name: 'drill_rated', drill: drillId, rating });
     setRated(rating);
   };
   const choice = (rating: 'up' | 'down', label: string, emoji: string) => analyticsOn
@@ -39,9 +40,9 @@ export function RateDrill({ drillId }: { drillId: string }) {
     : <a href={formFor(rating)!} target="_blank" rel="noopener" onClick={() => setRated(rating)} className={BUTTON} style={{ borderColor: INK }} aria-label={label}>{emoji}</a>;
   return (
     <div className="mx-auto flex h-10 w-full max-w-xl items-center gap-3 px-6 text-base">
-      <span>Was this drill clear?</span>
-      {choice('up', 'Yes, it was clear', '👍')}
-      {choice('down', 'No, it wasn’t clear', '👎')}
+      <span>{noteId ? 'Was the note helpful?' : 'Was this drill clear?'}</span>
+      {choice('up', noteId ? 'Yes, it helped' : 'Yes, it was clear', '👍')}
+      {choice('down', noteId ? 'No, it didn’t help' : 'No, it wasn’t clear', '👎')}
     </div>
   );
 }

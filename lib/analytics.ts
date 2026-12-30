@@ -17,6 +17,7 @@ export type Event =
   | { name: 'lesson_finished'; drill: string }
   | { name: 'try_finished'; drill: string; passed: boolean; tries: number }
   | { name: 'drill_rated'; drill: string; rating: 'up' | 'down' }
+  | { name: 'note_rated'; drill: string; note: string; rating: 'up' | 'down' }
   | { name: 'feedback_opened'; kind: 'feedback' | 'suggestion'; page: string; drill?: string };
 
 export function track({ name, ...properties }: Event) {

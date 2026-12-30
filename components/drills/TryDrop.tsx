@@ -7,7 +7,8 @@ import { RateDrill } from './Feedback';
 import { NavButton } from './Slider';
 import { levelFor, type Drill, type DropTry, type RoastLevel, type Window } from '@/lib/drills/catalog';
 import { recordTry } from '@/lib/drills/progress';
-import { CRACK_TEMP, advance, charge, isCrack, preheatFor, type RoastPoint } from '@/lib/drills/sim';
+import { noteFor } from '@/lib/drills/notes';
+import { CRACK_TEMP, advance, charge, isCrack, preheatFor, rateOfRise, type RoastPoint } from '@/lib/drills/sim';
 
 // Before first crack there's nothing to decide, so the roast fast-forwards; after it, it slows
 // down so the timing is a real choice.
@@ -52,7 +53,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
   const [phase, setPhase] = useState<Phase>('ready');
   const [points, setPoints] = useState<RoastPoint[]>([]);
   const [crack, setCrack] = useState<number | null>(null);
-  const [result, setResult] = useState<{ development: number; forYou: boolean } | null>(null);
+  const [result, setResult] = useState<{ development: number; rise: number; ror: number; forYou: boolean } | null>(null);
   const [previous, setPrevious] = useState<RoastPoint[] | null>(null);
   const frameRef = useRef(0);
   const dropRef = useRef(false);
@@ -69,6 +70,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
     let minute = 0;
     const trail: RoastPoint[] = [{ minute: 0, temp: s.probe, bean: s.bean }];
     let crackAt: number | null = null;
+    let crackTemp = CRACK_TEMP;
     let last = performance.now();
     setPoints(trail);
     setCrack(null);
@@ -81,6 +83,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
       trail.push({ minute, temp: s.probe, bean: s.bean });
       if (crackAt === null && isCrack(trail, s.probe)) {
         crackAt = minute;
+        crackTemp = s.probe;
         setCrack(minute);
       }
       setPoints([...trail]);
@@ -89,7 +92,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
         const development = minute - crackAt;
         const offBy = Math.max(0, aim.from - development, development - aim.to) * 60;
         recordTry(drill.id, offBy);
-        setResult({ development, forYou });
+        setResult({ development, rise: s.probe - crackTemp, ror: rateOfRise(trail, minute), forYou });
         setPhase('done');
       } else {
         frameRef.current = requestAnimationFrame(tick);
@@ -126,6 +129,8 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
       ? levelVerdict(result.development, level, t.levels, result.forYou)
       : verdict(result.development, crack ?? 0, t, result.forYou));
   }
+
+  const note = phase === 'done' && result ? noteFor(drill.id, { ...result, level: level?.name }) : null;
 
   return (
     <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden" style={{ backgroundColor: color, color: INK }}>
@@ -171,12 +176,21 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
         </fieldset>
       )}
 
-      <div className="mx-auto mt-4 h-32 w-full max-w-xl shrink-0 px-6" aria-live="polite">
+      <div className="mx-auto mt-4 min-h-32 w-full max-w-xl shrink-0 px-6" aria-live="polite">
         <h2 className="text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-tight tabular-nums">{title}</h2>
         <p className="mt-3 max-w-[42ch] text-lg leading-snug">{body}</p>
+        {note && (
+          <aside className="mt-3 rounded-xl border-[3px] px-4 py-3 text-base leading-snug" style={{ borderColor: INK }} aria-label="Coach’s note">
+            <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0Q9.2 6.8 16 8Q9.2 9.2 8 16Q6.8 9.2 0 8Q6.8 6.8 8 0Z" fill={INK} /></svg>
+              Coach’s note<span className="font-normal normal-case tracking-normal opacity-70">· written with AI</span>
+            </p>
+            <p className="mt-1.5 tabular-nums">{note.text} <b>Next try:</b> {note.next}</p>
+          </aside>
+        )}
       </div>
 
-      {phase === 'done' && <RateDrill drillId={drill.id} />}
+      {phase === 'done' && <RateDrill key={note?.id} drillId={drill.id} noteId={note?.id} />}
       <nav aria-label="Drill" className="mx-auto flex w-full max-w-xl items-center justify-between gap-2 px-6 pb-6">
         {phase === 'ready' && (
           <>

@@ -3,7 +3,8 @@
 // Run: npm run drills:check (also part of calibrate:check, so a refit can't silently break a lesson).
 
 import { DRILLS, drillById, drillsByConcept, levelFor, runsFor, CRACK_TARGET, DEVELOPMENT_TARGET, ROAST_LEVELS, lockedDrumFor, lowestRorAfterCrack, type CrackWindowTry, type QuizTry, type StallTry } from '../lib/drills/catalog';
-import { DRY_END_TEMP, landmarks, preheatFor, rateOfRise, simulate } from '../lib/drills/sim';
+import { DRY_END_TEMP, advance, charge, isCrack, landmarks, preheatFor, rateOfRise, simulate, type RoastPoint } from '../lib/drills/sim';
+import { LOGGED_MAX_DEVELOPMENT, NOTES, noteFor, situation, type Attempt } from '../lib/drills/notes';
 import { readFileSync } from 'node:fs';
 import { AIR_LOGS, stepAt } from '../lib/drills/airLogs';
 import { MULTIPLES, STARTS, question } from '../lib/drills/probe';
@@ -350,6 +351,58 @@ for (const drill of DRILLS) {
   // The home screen lists drills by concept. Grouping must not reorder the course.
   const grouped = drillsByConcept().flatMap((g) => g.drills.map((d) => d.id)).join(', ');
   check(grouped === DRILLS.map((d) => d.id).join(', '), `drills grouped by concept keep course order (${grouped})`);
+}
+
+{
+  // Coach's notes (lib/drills/notes.ts). Every possible drop gets a note with its blanks filled,
+  // every note is reachable, and the claims the notes make hold for every attempt they're shown on.
+  const used = new Set<string>();
+  const ids = new Map<string, Attempt[]>();
+  const rorAt2 = new Map<number, number>();
+  for (const drill of DRILLS) {
+    const t = drill.try;
+    if (t.kind !== 'drop') continue;
+    for (const batch of [t.batch.min, t.batch.first, t.batch.max]) {
+      for (const level of t.levels?.map((l) => l.name) ?? [undefined]) {
+        // Step the roast second by second, as the Try screen does, and drop at every second after crack.
+        let s = charge(batch, preheatFor(batch, 0.75, 9));
+        const trail: RoastPoint[] = [{ minute: 0, temp: s.probe, bean: s.bean }];
+        let crackAt: number | null = null, crackTemp = 0, crackRor = 0;
+        for (let i = 1; i <= 60 * 14; i++) {
+          s = advance(s, 0.75, 1);
+          const minute = i / 60;
+          trail.push({ minute, temp: s.probe, bean: s.bean });
+          if (crackAt === null) {
+            if (isCrack(trail, s.probe)) { crackAt = minute; crackTemp = s.probe; crackRor = rateOfRise(trail, minute); }
+            continue;
+          }
+          const a: Attempt = { development: minute - crackAt, rise: s.probe - crackTemp, ror: rateOfRise(trail, minute), level };
+          if (a.development > 4) break;
+          if (!level && Math.abs(a.development - 2) < 0.5 / 60) rorAt2.set(batch, a.ror);
+          const note = noteFor(drill.id, a);
+          if (!note) { check(false, `notes: ${drill.id} ${batch} g ${level ?? ''} drop at ${clock(a.development)} has a note (${situation(drill.id, a)})`); continue; }
+          used.add(note.id);
+          ids.set(note.id, [...(ids.get(note.id) ?? []), { ...a, ror: a.ror - crackRor }]);
+          if (/[{}]/.test(note.text + note.next)) check(false, `notes: ${note.id} has no unfilled blanks`);
+        }
+      }
+    }
+  }
+  check(Object.keys(NOTES).every((id) => used.has(id)), `notes: every note is reachable (unused: ${Object.keys(NOTES).filter((id) => !used.has(id)).join(', ') || 'none'})`);
+  const long = Object.entries(NOTES).filter(([, n]) => n.text.length + n.next.length > 260).map(([id]) => id);
+  check(long.length === 0, `notes: every note is short, 260 characters or less (${long.join(', ') || 'all'})`);
+  // "longer than any roast in our logs"
+  const loggedMax = Math.max(...(JSON.parse(readFileSync('data/calibration/stratto-roasts.json', 'utf8')).roasts as { events: { firstCrack: number; drop: number } }[])
+    .map((r) => (r.events.drop - r.events.firstCrack) / 60));
+  check(loggedMax <= LOGGED_MAX_DEVELOPMENT, `notes: "longer than any roast in our logs" starts past the longest logged development (${clock(loggedMax)})`);
+  // "the rise had eased"
+  check((ids.get('when-to-drop/on') ?? []).every((a) => a.ror < 0), 'notes: when-to-drop/on: the rise has eased since first crack');
+  // "another 30 seconds would have carried it into City+"
+  const plus = ROAST_LEVELS[1].development;
+  check((ids.get('roast-levels/City+/City') ?? []).every((a) => a.development + 0.5 >= plus.from && a.development + 0.5 <= plus.to), 'notes: roast-levels/City+/City: 30 more seconds lands in City+');
+  // "Bigger batches ... still rising faster at the same point"
+  const sizes = [...rorAt2.keys()].sort((a, b) => a - b);
+  check(sizes.every((b, i) => i === 0 || rorAt2.get(b)! > rorAt2.get(sizes[i - 1])!), `notes: bigger batches rise faster 2:00 after crack (${sizes.map((b) => `${b} g ${rorAt2.get(b)!.toFixed(1)}`).join(', ')})`);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll drill checks pass');
