@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { INK, beanColor, clock } from './chart';
 import { DrillTitle } from './DrillTitle';
@@ -95,7 +96,11 @@ export function DrillList() {
       <div className="md:mx-auto md:max-w-6xl">
         <header className="mx-auto max-w-xl px-6 pb-6 pt-8 md:flex md:max-w-none md:items-end md:justify-between md:gap-10 md:pb-8 md:pt-12">
           <div>
-            <h1 className="text-5xl font-semibold leading-none tracking-tight md:text-7xl">RoastDojo</h1>
+            <h1 className="flex items-center gap-3 text-5xl font-semibold leading-none tracking-tight md:gap-4 md:text-7xl">
+              {/* The icon is decoration here: the name next to it says the same. */}
+              <Image src="/icon-192.png" alt="" width={192} height={192} priority className="size-13 shrink-0 md:size-19" />
+              RoastDojo
+            </h1>
             <p className="mt-3 max-w-[36ch] text-lg leading-snug md:text-xl">Practice common roasting scenarios, one short drill at a time.</p>
             {/* Sets expectations for early visitors, and asks them in. */}
             <p className="mt-2 max-w-[44ch] text-base leading-snug opacity-80">
