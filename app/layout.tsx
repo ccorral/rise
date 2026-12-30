@@ -8,16 +8,16 @@ const DESCRIPTION = 'Practice common roasting scenarios, one short drill at a ti
 
 // Shared links and preview images need the site's full address. On Vercel that's the production
 // domain (a custom domain once one is added); elsewhere, the current Vercel address.
-const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://rise-lemon-delta.vercel.app';
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://roastdojo.com';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: 'Roastwise: coffee roasting drills',
+  title: 'RoastDojo: coffee roasting drills',
   description: DESCRIPTION,
-  applicationName: 'Roastwise',
-  openGraph: { type: 'website', siteName: 'Roastwise', title: 'Roastwise: coffee roasting drills', description: DESCRIPTION, url: '/' },
-  twitter: { card: 'summary_large_image', title: 'Roastwise: coffee roasting drills', description: DESCRIPTION },
-  appleWebApp: { capable: true, title: 'Roastwise', statusBarStyle: 'default' },
+  applicationName: 'RoastDojo',
+  openGraph: { type: 'website', siteName: 'RoastDojo', title: 'RoastDojo: coffee roasting drills', description: DESCRIPTION, url: '/' },
+  twitter: { card: 'summary_large_image', title: 'RoastDojo: coffee roasting drills', description: DESCRIPTION },
+  appleWebApp: { capable: true, title: 'RoastDojo', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = { themeColor: '#f4ecdc' };

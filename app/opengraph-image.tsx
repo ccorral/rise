@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { DRILLS } from '@/lib/drills/catalog';
 import { CRACK_TEMP, simulate } from '@/lib/drills/sim';
 
-// The picture a shared link shows: the name, what Roastwise is, and a real simulated roast, on the
+// The picture a shared link shows: the name, what RoastDojo is, and a real simulated roast, on the
 // colors the course browns through.
-export const alt = 'Roastwise: practice common coffee roasting scenarios, with a roast curve from charge to drop';
+export const alt = 'RoastDojo: practice common coffee roasting scenarios, with a roast curve from charge to drop';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -36,7 +36,7 @@ export default async function Image() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 600, padding: '0 0 0 72px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', fontSize: 116, fontWeight: 600, lineHeight: 1, letterSpacing: -4 }}>
-            <span>Roastwise</span>
+            <span>RoastDojo</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', fontSize: 38, lineHeight: 1.2, marginTop: 28 }}>
             <span>Practice common</span>
