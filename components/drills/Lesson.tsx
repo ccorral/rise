@@ -306,12 +306,12 @@ export function Lesson({ drill, onYourTurn, onHome }: { drill: Drill; onYourTurn
           ))}
         </dl>
 
-        <div className="relative mx-auto mt-5 h-36 w-full max-w-xl shrink-0">
+        <div className="mx-auto mt-5 grid min-h-36 w-full max-w-xl shrink-0 overflow-hidden">
           {beats.map((beat, i) => (
             <div
               key={beat.title}
               aria-hidden={i !== current}
-              className="absolute inset-x-6 top-0"
+              className="col-start-1 row-start-1 px-6"
               style={{ transform: `translateX(${(i - position) * stepWidth}px)`, opacity: clamp(1 - Math.abs(i - story) * 2.2, 0, 1) }}
             >
               <h2 className="text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-tight">{beat.title}</h2>

@@ -20,7 +20,7 @@ export function RateDrill({ drillId, noteId }: { drillId: string; noteId?: strin
   if (rated) {
     const form = formFor(rated);
     return (
-      <p className="mx-auto flex h-10 w-full max-w-xl items-center gap-2 px-6 text-base" role="status">
+      <p className="mx-auto flex mt-3 mb-2 h-10 w-full max-w-xl items-center gap-2 px-6 text-base" role="status">
         <span>Thanks!</span>
         {analyticsOn && form && (
           <a href={form} target="_blank" rel="noopener" className={LINK} onClick={() => track({ name: 'feedback_opened', kind: 'feedback', page: 'drill', drill: drillId })}>
@@ -39,7 +39,7 @@ export function RateDrill({ drillId, noteId }: { drillId: string; noteId?: strin
     ? <button type="button" onClick={() => rate(rating)} className={BUTTON} style={{ borderColor: INK }} aria-label={label}>{emoji}</button>
     : <a href={formFor(rating)!} target="_blank" rel="noopener" onClick={() => setRated(rating)} className={BUTTON} style={{ borderColor: INK }} aria-label={label}>{emoji}</a>;
   return (
-    <div className="mx-auto flex h-10 w-full max-w-xl items-center gap-3 px-6 text-base">
+    <div className="mx-auto flex mt-3 mb-2 h-10 w-full max-w-xl items-center gap-3 px-6 text-base">
       <span>{noteId ? 'Was the note helpful?' : 'Was this drill clear?'}</span>
       {choice('up', noteId ? 'Yes, it helped' : 'Yes, it was clear', '👍')}
       {choice('down', noteId ? 'No, it didn’t help' : 'No, it wasn’t clear', '👎')}

@@ -133,7 +133,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
   const note = phase === 'done' && result ? noteFor(drill.id, { ...result, level: level?.name }) : null;
 
   return (
-    <main className="flex h-dvh min-h-[560px] flex-col overflow-hidden" style={{ backgroundColor: color, color: INK }}>
+    <main className="flex min-h-dvh flex-col overflow-x-hidden" style={{ backgroundColor: color, color: INK }}>
       <h1 className="sr-only">{drill.title}: your turn</h1>
       <div className="mx-auto flex w-full max-w-xl items-start justify-between px-6 pt-6 tabular-nums">
         <div>
@@ -143,7 +143,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
         <div className="max-w-[9rem] text-right text-lg leading-tight"><DrillTitle id={drill.id}>{drill.title}</DrillTitle><br /><span className="opacity-75">{clock(now?.minute ?? 0)} · {batch} g</span></div>
       </div>
 
-      <div ref={chartRef} className="relative mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden">
+      <div ref={chartRef} className="relative mx-auto min-h-28 w-full max-w-3xl flex-1 overflow-hidden">
         <svg width={width} height={height} className="absolute inset-0" aria-hidden="true">
           {crack !== null && <TargetBand from={crack + aim.from} to={crack + aim.to} x={x} height={height} label={level?.name} />}
           <MinuteTicks x={x} height={height} minutes={[3, 6, 9, 12]} />
@@ -180,7 +180,7 @@ export function TryDrop({ drill, onLesson, onHome }: { drill: Drill & { try: Dro
         <h2 className="text-balance text-[1.75rem] font-semibold leading-[1.1] tracking-tight tabular-nums">{title}</h2>
         <p className="mt-3 max-w-[42ch] text-lg leading-snug">{body}</p>
         {note && (
-          <aside className="mt-3 rounded-xl border-[3px] px-4 py-3 text-base leading-snug" style={{ borderColor: INK }} aria-label="Coach’s note">
+          <aside className="mt-2.5 rounded-xl border-[3px] px-4 py-2.5 text-base leading-snug" style={{ borderColor: INK }} aria-label="Coach’s note">
             <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider">
               <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0Q9.2 6.8 16 8Q9.2 9.2 8 16Q6.8 9.2 0 8Q6.8 6.8 8 0Z" fill={INK} /></svg>
               Coach’s note<span className="font-normal normal-case tracking-normal opacity-70">· written with AI</span>
