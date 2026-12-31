@@ -12,9 +12,9 @@ import { CRACK_TEMP, preheatFor, simulate, type Run } from '@/lib/drills/sim';
 
 // The roast fast-forwards to somewhere 15 to 40 s before first crack, then plays in real time
 // with the numbers hidden, so the only way to call first crack is to hear it.
-const MS_PER_MINUTE = 1500;
-const LEAD = { min: 15, max: 40 }; // seconds of real-time listening before the first pop
-const GIVE_UP = 20;                 // seconds after the first pop
+const MS_PER_MINUTE = 1000;
+const LEAD = { min: 8, max: 20 };  // seconds of real-time listening before the first pop: random, so it can’t be timed
+const GIVE_UP = 12;                 // seconds after the first pop: the crack is rolling well before then
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
 type Stage = 'ready' | 'fast' | 'listening' | 'done';
