@@ -12,6 +12,9 @@ import { recordTry } from '@/lib/drills/progress';
 const GROUND = beanColor(330);
 
 type Stage = 'ready' | 'asking' | 'answered' | 'done';
+// Most right is enough to finish a quiz: one wrong answer is allowed.
+const MISSES_ALLOWED = 1;
+
 // A question's options in this attempt's order, and which of them is right.
 type Shuffled = { options: string[]; right: number };
 
@@ -47,7 +50,7 @@ export function TryQuiz({ drill, onLesson, onHome }: { drill: Drill & { try: Qui
     const next = [...picks, i];
     setPicks(next);
     setStage('answered');
-    if (next.length === t.questions.length) recordTry(drill.id, next.filter((p, j) => p !== order[j].right).length);
+    if (next.length === t.questions.length) recordTry(drill.id, next.filter((p, j) => p !== order[j].right).length, MISSES_ALLOWED);
   };
   const advance = () => setStage(picks.length === t.questions.length ? 'done' : 'asking');
 
@@ -61,9 +64,12 @@ export function TryQuiz({ drill, onLesson, onHome }: { drill: Drill & { try: Qui
   }
   if (stage === 'done') {
     title = `${correct} of ${t.questions.length} right`;
-    body = correct === t.questions.length
+    const missed = t.questions.length - correct;
+    body = missed === 0
       ? 'You can read a roaster’s air steps, and you know to test air on your own machine.'
-      : 'Go back over the ones you missed, or watch the lesson again.';
+      : missed <= MISSES_ALLOWED
+        ? 'That’s enough to finish this drill. Have another look at the one you missed.'
+        : `Get ${t.questions.length - MISSES_ALLOWED} of ${t.questions.length} right to finish this drill. Go back over the ones you missed, or watch the lesson again.`;
   }
 
   return (

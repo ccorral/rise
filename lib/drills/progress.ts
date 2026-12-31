@@ -42,15 +42,18 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function recordTry(drillId: string, offBySeconds: number) {
+// A try passes when it's off by no more than `allowed`: 0 for timing drills, where any miss
+// counts, and the wrong answers a quiz allows.
+export function recordTry(drillId: string, offBySeconds: number, allowed = 0) {
   const offBy = Number.isFinite(offBySeconds) ? Math.round(offBySeconds) : NEVER;
+  const passed = offBy <= allowed;
   const all = read();
   const before = all[drillId] ?? { tries: 0, passed: false, bestOffBy: null };
   cache = {
     ...all,
     [drillId]: {
       tries: before.tries + 1,
-      passed: before.passed || offBy === 0,
+      passed: before.passed || passed,
       bestOffBy: before.bestOffBy === null ? offBy : Math.min(before.bestOffBy, offBy),
     },
   };
@@ -60,7 +63,7 @@ export function recordTry(drillId: string, offBySeconds: number) {
     // Storage can be full or blocked (private browsing); progress then lasts this visit.
   }
   listeners.forEach((l) => l());
-  track({ name: 'try_finished', drill: drillId, passed: offBy === 0, tries: before.tries + 1 });
+  track({ name: 'try_finished', drill: drillId, passed, tries: before.tries + 1 });
 }
 
 export function useProgress(): Progress {
