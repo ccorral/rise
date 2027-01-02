@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
-/* Every screen paints its own bean-colored ground; this covers overscroll and the edges. */
+/* Scrolling stops at the end of the page instead of stretching past it. Chrome on iPhone
+   otherwise keeps scrolling into empty space below the footer. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Every screen paints its own bean-colored ground; this covers the edges. */
 body {
   background: #f4ecdc;
   color: #231c10;

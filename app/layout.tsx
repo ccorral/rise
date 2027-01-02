@@ -24,8 +24,8 @@ export const viewport: Viewport = { themeColor: '#f4ecdc' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className={`${familjen.className} min-h-full`}>{children}</body>
+    <html lang="en" className="antialiased">
+      <body className={familjen.className}>{children}</body>
     </html>
   );
 }
